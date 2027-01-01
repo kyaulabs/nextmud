@@ -1,8 +1,14 @@
-# Contributing
+# Contributing to NextMUD
 
-Use GitHub Issues for bugs and feature requests, and [Discord](https://discord.gg/DSvUNYm)
-for general support. Report vulnerabilities privately using [SECURITY.md](SECURITY.md).
+Use [GitHub Issues](https://github.com/kyaulabs/nextmud/issues) for bugs and
+feature requests, and [Discord](https://discord.gg/DSvUNYm) for general support.
+Report vulnerabilities privately using [SECURITY.md](SECURITY.md).
 Do not post credentials or private logs.
+
+Use the original game files in `local/` for local research and verification
+without modifying them. Never commit or upload those files, excerpts, extracted
+assets or converted world packs to GitHub. Use synthetic data in shared tests,
+CI, issue reports and pull requests.
 
 ## Issues
 

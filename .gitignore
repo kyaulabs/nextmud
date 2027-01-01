@@ -1,3 +1,7 @@
+# Private reference materials and converted world packs
+local/
+/content/*.pack
+
 # Local environment overrides; keep example files tracked.
 .env
 .env.*

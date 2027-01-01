@@ -1,6 +1,4 @@
-# Security Policy
-
-This document outlines security procedures and general policies.
+# NextMUD Security Policy
 
 * [Supported Versions](#supported-versions)
 * [Reporting a Vulnerability](#reporting-a-vulnerability)

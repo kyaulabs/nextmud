@@ -43,7 +43,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [[ -n "$BASE" && ! "$BASE" =~ ^0+$ ]]; then
-            commitlint --from "$BASE" --to "$HEAD_SHA" --git-log-args=--no-merges
+            bash .github/scripts/lint-commits.sh "$BASE" "$HEAD_SHA"
           else
             # Manual runs and newly created branches have no previous push.
             commitlint --last
