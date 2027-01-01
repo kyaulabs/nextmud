@@ -43,7 +43,7 @@ std::string_view command_name(std::string_view token) {
     constexpr Word commands[]{
         {"look", 1}, {"exits", 3}, {"map", 2}, {"help", 3, "?"}, {"status", 2, "stats"},
         {"brief", 3}, {"quiet", 2}, {"verbose", 4}, {"quit", 4, "q"}, {"x", 1},
-        {"picklock", 2}, {"open", 2}, {"close", 2},
+        {"picklock", 2}, {"open", 2}, {"close", 2}, {"search", 3},
     };
     for (const auto& word : commands) {
         if (word.matches(token)) {
@@ -58,16 +58,42 @@ bool traversable(const Exit& exit) {
            !exit.second && !exit.trailing_parameters;
 }
 
+bool has_spell(archive::Bytes image) {
+    return archive::u16(image, 0x5fa) || archive::u32(image, 0x600);
+}
+
 bool simple_lock(archive::Bytes image, const Exit& exit) {
-    return exit.target.room && exit.type == 7 && exit.first == 2 && !exit.trailing_parameters &&
-           !archive::u16(image, 0x5fa) && !archive::u32(image, 0x600);
+    return exit.target.room && exit.type == 7 && exit.first == 2 && !exit.trailing_parameters && !has_spell(image);
+}
+
+int percent_roll() {
+    std::random_device random;
+    return std::uniform_int_distribution<int>(0, 99)(random);
 }
 
 constexpr std::size_t opposite[]{1, 0, 3, 2, 7, 6, 5, 4, 9, 8};
 
+RoomId room_id(archive::Bytes image) {
+    return {archive::u32(image, 0), archive::u32(image, 4)};
+}
+
+bool simple_passage(const Exit& exit) {
+    return exit.target.room && exit.type == 6 && exit.first == 2 && !exit.second && !exit.trailing_parameters;
+}
+
+bool searchable(const Pack& pack, archive::Bytes image, std::size_t slot, const Exit& exit) {
+    if (!simple_passage(exit) || exit.target == room_id(image) || has_spell(image)) {
+        return false;
+    }
+    const auto other = room_at(pack, exit.target);
+    const auto back = room_exit(other.image, opposite[slot]);
+    return !has_spell(other.image) && back.target == room_id(image) &&
+           (simple_passage(back) || (back.type == 0 && traversable(back)));
+}
+
 // Validate both sides before showing a door. The signed modifiers may differ.
 std::optional<DoorKey> paired_door(const Pack& pack, archive::Bytes image, std::size_t slot, const Exit& exit) {
-    const RoomId here{archive::u32(image, 0), archive::u32(image, 4)};
+    const auto here = room_id(image);
     if (!simple_lock(image, exit) || exit.target == here) {
         return std::nullopt;
     }
@@ -97,7 +123,7 @@ bool round_trip(const Pack& pack, archive::Bytes room, RoomId id) {
 }
 
 // An exploration entry point, not a claim about the original character spawn.
-RoomId starting_room(const Pack& pack, bool practice = false) {
+RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::nullopt) {
     const auto count = pack.count("ROOM");
     if (!count) {
         throw std::runtime_error("no rooms in pack");
@@ -109,7 +135,8 @@ RoomId starting_room(const Pack& pack, bool practice = false) {
         bool candidate = !practice;
         for (std::size_t slot = 0; !candidate && slot < std::size(directions); ++slot) {
             const auto exit = room_exit(room.image, slot);
-            candidate = exit.second > 0 && paired_door(pack, room.image, slot, exit);
+            candidate = practice == Practice::search ? searchable(pack, room.image, slot, exit)
+                                                    : exit.second > 0 && paired_door(pack, room.image, slot, exit);
         }
         if ((candidate || !fallback) && round_trip(pack, room.image, id)) {
             if (candidate) {
@@ -117,6 +144,9 @@ RoomId starting_room(const Pack& pack, bool practice = false) {
             }
             fallback = id;
         }
+    }
+    if (practice == Practice::search) {
+        throw std::runtime_error("no suitable search practice room in pack");
     }
     return fallback.value_or(pack.room_id(0));
 }
@@ -127,7 +157,7 @@ Reply Explorer::describe(archive::Bytes room, View view) const {
     Reply reply{view == View::exits ? Event::exits : Event::room};
     for (std::size_t i = 0; i < std::size(directions); ++i) {
         const auto exit = room_exit(room, i);
-        if (traversable(exit)) {
+        if (traversable(exit) || discoveries_.contains({room_id(room), i})) {
             reply.exits.emplace_back(directions[i].name);
         } else if (character_) {
             if (const auto key = paired_door(pack_, room, i, exit)) {
@@ -264,7 +294,8 @@ Explorer::Explorer(const Pack& pack) : Explorer(pack, starting_room(pack)) {}
 Explorer::Explorer(const Pack& pack, RoomId start)
     : pack_(pack), location_(start), room_(room_at(pack, start)) {}
 
-Explorer::Explorer(const Pack& pack, CharacterChoice choice) : Explorer(pack, starting_room(pack, true)) {
+Explorer::Explorer(const Pack& pack, CharacterChoice choice, Practice practice)
+    : Explorer(pack, starting_room(pack, practice)) {
     character_.emplace(pack, choice);
 }
 
@@ -287,9 +318,7 @@ Reply Explorer::operate(DoorKey key, std::string_view verb, std::int16_t modifie
         doors_[key] = Door::closed;
         return {Event::closed};
     } else if (character_ && verb == "picklock" && door == Door::locked) {
-        std::random_device random;
-        const int roll = std::uniform_int_distribution<int>(0, 99)(random);
-        if (!character_->can_pick(modifier, roll)) {
+        if (!character_->can_pick(modifier, percent_roll())) {
             return {Event::pick_failed};
         }
         doors_[key] = Door::closed;
@@ -316,7 +345,9 @@ Reply Explorer::command(std::string_view input) {
     const auto verb = command_name(token);
     const bool looking = verb == "look";
     const bool operating = character_ && (verb == "open" || verb == "close" || verb == "picklock");
-    if (!argument.empty() && !looking && !operating && verb != "help") {
+    const bool searching = character_ && verb == "search";
+    const bool directional = looking || operating || searching;
+    if (!argument.empty() && !directional && verb != "help") {
         return {Event::unknown};
     }
     if (character_ && verb == "status") {
@@ -324,7 +355,10 @@ Reply Explorer::command(std::string_view input) {
         return {Event::stats, {}, {"Race: " + c.race, "Class: " + c.profession,
                                   "Level: " + std::to_string(c.level),
                                   "Intellect: " + std::to_string(c.intellect),
+                                  "Willpower: " + std::to_string(c.willpower),
                                   "Agility: " + std::to_string(c.agility),
+                                  "Charm: " + std::to_string(c.charm),
+                                  "Perception: " + std::to_string(c.perception),
                                   "Picklocks: " + std::to_string(c.picklocks)}};
     }
     if (verb == "quit" || verb == "x") {
@@ -353,12 +387,24 @@ Reply Explorer::command(std::string_view input) {
     if (looking && argument.empty()) {
         return describe(room_.image);
     }
-    const auto direction = looking || operating ? argument : token;
+    if (searching && argument.empty()) {
+        return {Event::unavailable}; // Searching for items is separate from directional searches.
+    }
+    const auto direction = directional ? argument : token;
     for (std::size_t i = 0; i < std::size(directions); ++i) {
         if (!directions[i].matches(direction)) {
             continue;
         }
         const auto exit = room_exit(room_.image, i);
+        if (searching) {
+            const auto side = std::pair{location_, i};
+            const bool found = !discoveries_.contains(side) && searchable(pack_, room_.image, i, exit) &&
+                               character_->can_find_exit(percent_roll());
+            if (found) {
+                discoveries_.insert(side);
+            }
+            return {found ? Event::discovered : Event::search_miss, std::string(directions[i].name)};
+        }
         const auto key = character_ ? paired_door(pack_, room_.image, i, exit) : std::nullopt;
         if (operating) {
             return key ? operate(*key, verb, exit.second) : Reply{Event::unavailable};
@@ -366,7 +412,9 @@ Reply Explorer::command(std::string_view input) {
         if (key && state(*key) != Door::open) {
             return {Event::closed_door};
         }
-        if (!key && !traversable(exit)) {
+        // Searching reveals a way through, not a view of the destination.
+        const bool passage = !looking && discoveries_.contains({location_, i});
+        if (!key && !traversable(exit) && !passage) {
             return {Event::blocked};
         }
         auto destination = room_at(pack_, exit.target);

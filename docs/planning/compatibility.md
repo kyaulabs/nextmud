@@ -224,8 +224,8 @@ unique prefix among available commands. For example, `s` means south, `se`
 means southeast and `st` through `status` select the status display. `he`,
 `br` and `c` select health, broadcast and cast, not help, brief and close.
 `q` and `quit` select quit, but `qu` and `qui` select the same mode as `brief`.
-The module checks `x` separately before normal dispatch. Look and door commands
-reuse the parser for a direction and accept only direction results there.
+The module checks `x` separately before normal dispatch. Look, directional
+search and door commands reuse the same direction parser.
 
 **Command policy.** The [console](../../src/explore.cpp) defines fixed minimum
 lengths and exact aliases for [supported commands](../setup.md#explore-a-world-pack).
@@ -236,8 +236,9 @@ not a runtime check of every server or client alias. Unsupported commands do
 not lend their shortcuts to other verbs. Help topics use separate lookup rules.
 
 **Character evidence.** Static inspection of the NT module links initial
-Intellect and Agility to `u16` race fields at offsets 32 and 40. Race and class
-records each have ten parallel `u16` ability IDs and signed 16-bit values.
+Intellect, Willpower, Agility and Charm to `u16` race fields at offsets 32,
+34, 40 and 42 respectively. Race and class records each have ten parallel
+`u16` ability IDs and signed 16-bit values.
 The arrays start at 50 and 72 for races, 44 and 74 for classes. Ability 37
 grants Picklocks. One stock race and five classes grant it. Ability 180 can
 modify the skill but does not grant it.
@@ -245,7 +246,7 @@ modify the skill but does not grant it.
 **Character policy.** `--character` selects one race and class by unique,
 case-insensitive printable ASCII names. The [level-one model](../../src/character.cpp)
 uses the starting attributes with no allocation, equipment, spells or other
-bonuses. Without ability 37 the skill is zero. Otherwise take the integer part
+bonuses. Without ability 37, Picklocks is zero. Otherwise take the integer part
 of `2 * (Intellect + Agility + 10) / 7`, add all signed values for 37 and 180
 on both records and floor the result at zero. This models a fresh character,
 not original creation restrictions or progression.
@@ -266,12 +267,35 @@ doors permit movement and directional inspection. Closing does not relock.
 The session stores changes by the lower room ID and its direction slot, never
 in the pack. Timed resets, other door types, keys and bashing remain unsupported.
 
+**Search evidence.** The NT module computes Perception as the integer part of
+`(5 * Intellect + 2 * Willpower + Charm) / 8` plus ability 77. One stock race
+and no stock classes supply that modifier. A directional search checks bit
+`0x2` of type 6's first parameter. A roll strictly below `max(3, Perception - 15)`
+sets that direction's first parameter to `4` and schedules an exit update.
+The visibility and movement checks accept `4`, but directional look tests
+`0x8` instead. The background routine can restore `2`. The reset interval and
+random endpoint convention are unverified. Bare search follows an item path.
+
+**Search policy.** Character sessions use the signed race and class modifiers
+and the same 0–99 roll as picking. Only accept type 6 with parameters
+`(2, 0, 0, 0)` between distinct rooms passing the door policy's spell checks.
+The opposite slot must lead back via another such passage or a plain type 0
+exit. Of 1,383 stock type 6 exits, 180 have first parameter `2` and 27 meet
+this narrower policy: 26 with a hidden return and one with a plain return.
+
+Record a successful search by map, room and direction in the session, not the
+pack. Do not reveal the opposite side. A miss, an unsupported exit and a
+repeat search after discovery give the same response. Discoveries last until
+quit; there is no timer. `--practice-search` requires a qualifying passage and
+an independent plain round trip at the starting room.
+
 **Room views.** Help bodies 20 and 38 describe directional inspection, room
 verbosity and prompt modes. NextMUD starts in `verbose` and applies `brief`
 only to arrivals. Enter requests a short refresh in either mode. Explicit
-`look` requests the full view. Directional inspection uses the same exit
-checks as movement but does not move the player. These are console defaults,
-not a full implementation of character preferences or prompt modes.
+`look` requests the full view. Directional inspection does not move the player.
+It permits ordinary movement routes and open doors, not discovered passages.
+These are console defaults, not a full implementation of character preferences
+or prompt modes.
 
 **Static evidence.** The room display code in `WCCMMUD.DLL` associates the
 name at `0x105` with ANSI SGR `1;36` and description lines at `0x13A` with

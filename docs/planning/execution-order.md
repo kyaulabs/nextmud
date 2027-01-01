@@ -5,7 +5,7 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 2, searches and hidden exits.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 2, keys and gates.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
 [Import and standalone verification](../setup.md#import-and-verify-a-world-pack)
@@ -158,9 +158,13 @@ useful diagnostic and a nonzero exit status.
   changes local to one session. Synthetic tests cover denial, unlocking, opening,
   closing from the opposite side and returning. Local checks exercised all 195
   stock race/class combinations: 75 with Picklocks and 120 without.
+- **Complete for simple hidden passages.** Directional searches use Perception.
+  The synthetic `passage_round_trip` transcript checks denied movement,
+  discovery and a separate search to return. All 195 stock race/class
+  combinations completed the round trip locally with `--practice-search`.
 - **Pending.** Verify [movement restrictions](compatibility.md#local-exploration),
-  searches, hidden exits, keys and remaining door types. Test discovery and
-  changes to access rules on synthetic worlds before enabling them on stock packs.
+  keys, gates, remaining door types and other hidden exit forms. Test changes
+  to access rules on synthetic worlds before enabling them on stock packs.
 
 **Acceptance:** A repeatable console transcript traverses linked rooms, discovers
 an exit, demonstrates both denied and successful movement and returns to the

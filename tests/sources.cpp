@@ -63,7 +63,8 @@ std::vector<Member> fixture() {
 }
 
 int run(const fs::path& source, const char* mode = "--check-archives", const char* option = "--import",
-        const char* output = nullptr, const char* race = nullptr, const char* profession = nullptr) {
+        const char* output = nullptr, const char* race = nullptr, const char* profession = nullptr,
+        const char* practice = nullptr) {
     const auto child = fork();
     if (child == 0) {
         const int empty = open("/dev/null", O_RDONLY);
@@ -73,7 +74,7 @@ int run(const fs::path& source, const char* mode = "--check-archives", const cha
         if (empty != STDIN_FILENO) {
             close(empty);
         }
-        execl(NEXTMUD_EXE, "nextmud", option, source.c_str(), mode, output, race, profession, nullptr);
+        execl(NEXTMUD_EXE, "nextmud", option, source.c_str(), mode, output, race, profession, practice, nullptr);
         _exit(127);
     }
     int status = 0;
@@ -194,6 +195,12 @@ void verifies_pack(const fs::path& root) {
         run(path, "--verify", "--pack", "--character", "A", "A") != 2 ||
         before != fs::last_write_time(path)) {
         throw std::runtime_error("character console needs a matching pack race and class");
+    }
+    if (run(path, "--console", "--pack", "--practice-search") != 2 ||
+        run(path, "--console", "--pack", "--character", "a", "A", "--other") != 2 ||
+        run(path, "--console", "--pack", "--character", "a", "A", "--practice-search") != 1 ||
+        before != fs::last_write_time(path)) {
+        throw std::runtime_error("search practice requires a character and a qualifying room, not a silent fallback");
     }
     const auto link = root / "linked.pack";
     fs::create_symlink(path.filename(), link);
