@@ -1,4 +1,5 @@
 #include "btrieve.hpp"
+#include "pack.hpp"
 #include "sources.hpp"
 #include "world.hpp"
 
@@ -22,32 +23,57 @@ void report_world(const nextmud::World& world) {
     std::cout << world.updates << " updates applied in memory; " << world.short_texts
               << " short text updates preserved\n"
               << world.help.size() << " help bodies, " << world.ui.size() << " UI bodies, "
-              << world.maps.size() << " ANSI map, " << world.descriptions.size() << " descriptions\n"
-              << world.exits << " exits resolved\n";
-    if (world.missing_maps || !world.unresolved_links.empty()) {
-        std::cerr << "Warnings: " << world.unresolved_links.size() << " unresolved text links, "
-                  << world.missing_maps << " rooms with unavailable maps\n";
+              << world.maps.size() << " ANSI map, " << world.descriptions.size() << " descriptions\n";
+}
+
+void report_references(const nextmud::ReferenceReport& refs) {
+    std::cout << refs.exits << " exits resolved\n";
+    if (refs.missing_maps || !refs.unresolved_links.empty()) {
+        std::cerr << "Warnings: " << refs.unresolved_links.size() << " unresolved text links, "
+                  << refs.missing_maps << " rooms with unavailable maps\n";
     }
-    for (const auto& link : world.unresolved_links) {
+    for (const auto& link : refs.unresolved_links) {
         std::cerr << "Warning: text " << link.number << " part " << link.part
                   << " links to missing text " << link.target << '\n';
     }
-    std::cout << "World check passed. No pack written.\n";
 }
 
 } // namespace
 
 int main(int argc, char** argv) {
     const std::string_view mode = argc == 4 ? argv[3] : "";
-    if (argc != 4 || std::string_view(argv[1]) != "--import" ||
-        (mode != "--check-archives" && mode != "--check-records" && mode != "--check-world")) {
+    const std::string_view command = argc > 1 ? argv[1] : "";
+    const bool verify = command == "--pack" && mode == "--verify";
+    const bool check = command == "--import" && (mode == "--check-archives" ||
+                       mode == "--check-records" || mode == "--check-world");
+    const bool output = argc == 5 && command == "--import" && std::string_view(argv[3]) == "--output";
+    if (!verify && !check && !output) {
         std::cerr << "Usage: nextmud --import <ZIP or directory> "
-                     "--check-archives|--check-records|--check-world\n";
+                     "--check-archives|--check-records|--check-world\n"
+                     "       nextmud --import <ZIP or directory> --output <world.pack>\n"
+                     "       nextmud --pack <world.pack> --verify\n";
         return 2;
     }
     try {
-        if (mode == "--check-world") {
-            report_world(nextmud::read_world(nextmud::read_sources(argv[2])));
+        if (verify) {
+            const auto pack = nextmud::read_pack(argv[2]);
+            std::cout << pack.count("ROOM") << " rooms, " << pack.count("TEXT") << " texts\n";
+            report_references(pack.references());
+            std::cout << "Pack verified. Content SHA-256: " << pack.identity() << '\n';
+            return 0;
+        }
+        if (mode == "--check-world" || output) {
+            const auto world = nextmud::read_world(nextmud::read_sources(argv[2]));
+            if (output) {
+                const auto pack = nextmud::publish_pack(argv[4], nextmud::encode_pack(world));
+                report_world(world);
+                report_references(pack.references());
+                std::cout << "Pack published. Content SHA-256: " << pack.identity() << '\n';
+            } else {
+                report_world(world);
+                report_references(world.references);
+                std::cout << "World check passed. No pack written.\n";
+            }
             return 0;
         }
         const auto files = nextmud::read_sources(argv[2]);
@@ -67,7 +93,11 @@ int main(int argc, char** argv) {
         std::cout << "Archive check passed: " << files.size() << " source files, " << bytes
                   << " bytes. Database records not checked. No pack written.\n";
     } catch (const std::exception& error) {
-        const auto label = mode == "--check-world" ? "World" :
+        if (output) {
+            std::cerr << "Import failed: " << error.what() << '\n';
+            return 1;
+        }
+        const auto label = verify ? "Pack" : mode == "--check-world" ? "World" :
                            mode == "--check-records" ? "Record" : "Archive";
         std::cerr << label << " check failed: " << error.what() << '\n';
         return 1;

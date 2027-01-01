@@ -40,7 +40,7 @@ inline constexpr DatabaseLayout databases[]{
 };
 
 struct Record {
-    std::size_t offset; // Physical slot offset in the unpacked database.
+    std::size_t offset; // Byte offset in the unpacked database or verified pack.
     std::vector<std::uint8_t> image;
 };
 

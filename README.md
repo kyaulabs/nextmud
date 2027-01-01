@@ -13,14 +13,12 @@
 
 ## About
 
-NextMUD is a planned C++20 multiplayer engine for operator-supplied MajorMUD
-1.11p Worldgroup NT data. An explicit import step will convert the original files
-into an indexed, read-only world pack. The server will use the pack without
-Worldgroup, Btrieve or the original DLLs.
+NextMUD is a C++20 multiplayer engine in development for operator-supplied
+MajorMUD 1.11p Worldgroup NT data. The importer converts the original files into
+an indexed, read-only world pack without running the installer or game DLLs.
 
-**Status:** Phase 1. You can [check a world](docs/setup.md#check-an-installation)
-in memory, including stock updates, resources and room exits. NextMUD cannot yet
-write a world pack or host a game.
+**Status:** Phase 1 complete. You can [import and verify a world pack](docs/setup.md#import-and-verify-a-world-pack)
+on Linux. Verification needs only the pack. NextMUD cannot yet host a game.
 
 * [Quick Start](#quick-start)
 * [Included Files](#included-files)
@@ -44,7 +42,7 @@ from `origin/develop`.
 
 ## Included Files
 
-* `src/` reads ZIP, InstallShield and Btrieve data and checks the world without installing anything.
+* `src/` reads ZIP, InstallShield and Btrieve data, builds world packs and verifies them.
 * `tests/` builds synthetic archives, databases and world data. No game files are needed.
 * `docs/planning/` contains the feasibility study, development phases and acceptance checks.
 * The [brand pack](brand/README.md) includes artwork, terminal palettes and a standalone website demo.
@@ -62,7 +60,7 @@ Node.js and Commitlint. Maintainers also use git-cliff. See [tool installation](
 for versions and commands.
 
 To [build and run the tests](docs/setup.md#native-tests), use Linux x86-64,
-a C++20 compiler, CMake 3.20 or newer, Ninja, CTest and the zlib development files.
+a C++20 compiler, CMake 3.20 or newer, Ninja, CTest and the zlib and OpenSSL development files.
 
 ## Contributor Checklist
 
@@ -83,6 +81,7 @@ a C++20 compiler, CMake 3.20 or newer, Ninja, CTest and the zlib development fil
 ## Attribution
 
 * [zlib](https://zlib.net/) for ZIP decompression and CRC-32
+* [OpenSSL](https://openssl-library.org/) `libcrypto` for SHA-256 content identities
 * [Commitlint](https://github.com/conventional-changelog/commitlint)
 * [git-cliff](https://github.com/orhun/git-cliff)
 * [Betterleaks](https://github.com/betterleaks/betterleaks)

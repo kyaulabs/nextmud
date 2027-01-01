@@ -1,6 +1,6 @@
 # Private reference materials and converted world packs
 local/
-/content/*.pack
+*.pack
 
 # Out-of-source CMake builds
 /build/

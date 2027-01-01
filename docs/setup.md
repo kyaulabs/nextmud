@@ -89,10 +89,10 @@ Dependabot checks GitHub Actions weekly; review updates before merging.
 ## Native tests
 
 Use Linux x86-64 with `openat2` (kernel 5.6 or newer), a C++20 compiler,
-CMake 3.20 or newer with CTest, Ninja and system zlib headers and libraries
-(`zlib1g-dev` on Debian or Ubuntu). The importer uses zlib for raw DEFLATE and
-CRC-32. A dynamically linked build needs `libz` at runtime. Run the same checks
-as the policy workflow from the repository root:
+CMake 3.20 or newer with CTest, Ninja and development files for zlib and OpenSSL
+(`zlib1g-dev` and `libssl-dev` on Debian or Ubuntu). A dynamically linked build
+needs `libz` for DEFLATE and CRC-32 and `libcrypto` for SHA-256, not the TLS
+library. Run the same checks as the policy workflow from the repository root:
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -132,9 +132,32 @@ To isolate a failure, replace `--check-world` with one of these options:
 * `--check-archives` checks only the [archive layers](planning/compatibility.md#selecting-the-source),
   including selected stream lengths and ZIP CRCs.
 
-Exit status `0` means the selected checks passed. Status `1` indicates an input
-or read failure and `2` indicates incorrect arguments. The planned `--output`
-and `--verify` modes are not available yet.
+## Import and verify a world pack
+
+Use a private output directory you control, separate from the installation and
+saves. Create it first. Do not use symlinks or run concurrent writers there.
+
+```sh
+mkdir -m 700 -p content
+./build/nextmud --import ./local/WCCNT8PJ.ZIP --output ./content/world.pack
+./build/nextmud --pack ./content/world.pack --verify
+```
+
+`--output` runs the world checks, writes a temporary file in the destination
+directory, then reads it back and verifies it before an atomic rename. The
+result is owner-readable only (`0400`). An existing destination must itself be
+a valid pack. Use a new filename to keep a previous version for rollback. A
+failed check leaves the old pack intact. A killed process can leave a private
+`.nextmud-*.tmp` file; remove it only after confirming no import is active.
+
+`--verify` opens the pack read-only. It checks the [format](planning/compatibility.md#world-pack-v1),
+indexes, checksums, content identity and references without consulting the
+originals or reapplying updates. Both commands print the same content SHA-256
+for the same world. This identifies the content, not the whole file or its
+publisher. Keep packs, identities and private diagnostics out of Git and uploads.
+
+For all modes, exit status `0` means success, including warnings. Status `1`
+indicates an input, verification or I/O failure and `2` means incorrect arguments.
 
 ## Optional Discord notifications
 
