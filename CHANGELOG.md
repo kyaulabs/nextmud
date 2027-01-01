@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.7.0) [0.7.0](https://github.com/kyaulabs/nextmud/compare/v0.6.0...v0.7.0) - (2027-01-01)
+
+### 🚀 Features
+
+- [Console] Explore verified world packs locally ([1c7e1db](https://github.com/kyaulabs/nextmud/commit/1c7e1db0ae33eb9afa56dedfe7a414135c2972cf0aa9d2f0160b9bb0f94fb910))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.6.0) [0.6.0](https://github.com/kyaulabs/nextmud/compare/v0.5.0...v0.6.0) - (2027-01-01)
 
 ### 🚀 Features
