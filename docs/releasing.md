@@ -58,6 +58,8 @@ git push -u origin HEAD
 1. `kyaulabs-bot` opens a [templated PR](../.github/PULL_REQUEST_TEMPLATE.md)
    from the release branch to `main`. Include the compatibility decision and
    validation evidence. Run all Test Plan items against the latest head.
+   Check the proposed merge subject and body with `commitlint` before merging;
+   keep each line within 100 characters.
 2. Wait for required checks. After `kyau` approves, the bot merges the exact
    reviewed head with a merge commit. Do not squash, retag or publish the
    unmerged branch.

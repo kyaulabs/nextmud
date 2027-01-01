@@ -73,9 +73,9 @@ stale project links. Run these checks from the NextMUD repository root:
 
 ```sh
 git fetch origin
-commitlint --from origin/develop --to HEAD
+bash .github/scripts/lint-commits.sh origin/develop HEAD
 betterleaks git . --redact --no-banner
-shellcheck .github/hooks/*
+shellcheck .github/hooks/* .github/scripts/*.sh
 GITHUB_REPOSITORY=$(gh repo view --json nameWithOwner -q .nameWithOwner) \
   python3 .github/scripts/check-policy.py
 markdownlint-cli2 --no-modules '*.md' 'docs/**/*.md' '.github/**/*.md'
