@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.6.0) [0.6.0](https://github.com/kyaulabs/nextmud/compare/v0.5.0...v0.6.0) - (2027-01-01)
+
+### 🚀 Features
+
+- [Import] Publish and verify indexed world packs ([0dd2ea8](https://github.com/kyaulabs/nextmud/commit/0dd2ea89e7bc55d88e7f9be18a2b1461dcf6de42e30c4d412191d3008ae2d347))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.5.0) [0.5.0](https://github.com/kyaulabs/nextmud/compare/v0.4.0...v0.5.0) - (2027-01-01)
 
 ### 🚀 Features
