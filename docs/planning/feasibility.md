@@ -9,8 +9,8 @@ rules that are not fully described by those records.
 
 See the [development plan](execution-order.md) for phases 0–8, estimates and
 acceptance checks. This study distinguishes observations from proposed design.
-The [world check](../setup.md#check-an-installation) runs in memory. No pack
-load, gameplay comparison or capacity benchmark has run.
+[Import and verification](../setup.md#import-and-verify-a-world-pack) work on
+the stock NT data. No gameplay comparison or capacity benchmark has run.
 
 ## Installation media
 
@@ -74,9 +74,10 @@ without installing Worldgroup, Btrieve or a managed runtime.
 
 Ship one native executable per target. Use C++20, the standard library and OS
 APIs, with no framework or third-party dependency in the simulation core.
-The importer links system zlib for DEFLATE and CRC-32. When linked dynamically,
-the combined executable needs `libz` even outside import mode. Link compiler
-runtime support statically where practical and verify the actual runtime imports
+The importer and pack reader use system zlib for DEFLATE and CRC-32 and OpenSSL
+`libcrypto` for SHA-256. A dynamically linked executable needs both libraries
+even outside import mode. Link compiler runtime support statically where
+practical and verify the actual runtime imports
 on each target. Use CMake to configure the build, Ninja to build and CTest to
 run tests. The server requires none of these tools at runtime.
 
@@ -133,7 +134,7 @@ nextmud/
     └── world.journal
 ```
 
-Proposed commands, with the original ZIP needed only for the first step:
+Only import needs the original ZIP. The `--serve` command is still planned:
 
 ```sh
 ./nextmud --import ./local/WCCNT8PJ.ZIP --output ./content/world.pack

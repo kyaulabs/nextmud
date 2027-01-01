@@ -6,9 +6,11 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(ZLIB REQUIRED)
+find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 add_library(nextmud_import STATIC
-    src/installshield.cpp src/dcl.cpp src/zip.cpp src/sources.cpp src/btrieve.cpp src/world.cpp)
-target_link_libraries(nextmud_import PRIVATE ZLIB::ZLIB)
+    src/installshield.cpp src/dcl.cpp src/zip.cpp src/sources.cpp src/btrieve.cpp src/world.cpp
+    src/pack.cpp src/pack_file.cpp)
+target_link_libraries(nextmud_import PRIVATE ZLIB::ZLIB OpenSSL::Crypto)
 target_include_directories(nextmud_import PUBLIC src)
 
 add_executable(nextmud src/main.cpp)
@@ -41,4 +43,8 @@ if(BUILD_TESTING)
     add_executable(world_tests tests/world.cpp)
     target_link_libraries(world_tests PRIVATE nextmud_import)
     add_test(NAME world COMMAND world_tests)
+
+    add_executable(pack_tests tests/pack.cpp)
+    target_link_libraries(pack_tests PRIVATE nextmud_import ZLIB::ZLIB)
+    add_test(NAME pack COMMAND pack_tests)
 endif()

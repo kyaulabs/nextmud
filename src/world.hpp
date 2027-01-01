@@ -4,6 +4,7 @@
 #include "sources.hpp"
 
 #include <compare>
+#include <functional>
 #include <map>
 #include <string>
 
@@ -21,10 +22,28 @@ struct DefinitionKey {
     auto operator<=>(const DefinitionKey&) const = default;
 };
 
+[[nodiscard]] DefinitionKey definition_key(Kind kind, std::span<const std::uint8_t> image);
+[[nodiscard]] std::string fold_ascii(std::string value);
+
 struct UnresolvedLink {
     std::uint32_t number;
     std::uint32_t part;
     std::uint32_t target;
+};
+
+struct ReferenceReport {
+    std::size_t exits = 0;
+    std::size_t missing_maps = 0;
+    std::vector<UnresolvedLink> unresolved_links;
+};
+
+// Check logical images against either the import tables or verified pack indexes.
+struct ReferenceChecker {
+    ReferenceReport& report;
+    std::function<bool(const DefinitionKey&)> contains;
+    std::function<bool(const std::string&)> has_map;
+
+    void check(const DefinitionKey& key, const Record& record) const;
 };
 
 struct World {
@@ -35,9 +54,7 @@ struct World {
     SourceFiles descriptions;
     std::size_t updates = 0;
     std::size_t short_texts = 0;
-    std::size_t exits = 0;
-    std::size_t missing_maps = 0;
-    std::vector<UnresolvedLink> unresolved_links;
+    ReferenceReport references;
 };
 
 // Consume the in-memory files selected by read_sources. Never modify the installation.

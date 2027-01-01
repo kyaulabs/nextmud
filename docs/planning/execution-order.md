@@ -5,11 +5,11 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 1, step 6.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 2, local exploration.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
-The [world check](../setup.md#check-an-installation) runs in memory. Pack
-publication, standalone verification, gameplay and the load test are still planned.
+[Import and standalone verification](../setup.md#import-and-verify-a-world-pack)
+work on the stock NT data. Gameplay and the load test are still planned.
 
 | Phase | Deliverable | Estimated effort |
 | --- | --- | ---: |
@@ -26,8 +26,7 @@ publication, standalone verification, gameplay and the load test are still plann
 These are planning ranges for one experienced developer working full-time, not
 commitments. The original estimate was 2–3 months to local exploration, 3–5 to
 basic multiplayer, 5–9 to a playable alpha, 8–15 to substantial compatibility
-and 12–24 or more to mature validation. Revisit the Phase 1 estimate once the
-pack format is specified. Re-estimate later phases after import and the first
+and 12–24 or more to mature validation. Re-estimate later phases after the first
 combat comparisons. Permission delays and Phase 8 are outside those ranges.
 
 ## How to verify progress
@@ -76,9 +75,8 @@ boundaries. Unresolved rights do not become assumptions of permission.
 updates to distinct definitions, checked [fixed fields](compatibility.md#fixed-fields)
 and [resources](compatibility.md#resources), and identified four unresolved text
 links and 230 rooms without a bundled map. The [acceptance cases](compatibility.md#acceptance-cases)
-cover these inputs and a synthetic pack checksum vector. Runtime comparisons,
-content-hosting rights and the SHA-256 provider remain open. None is required
-for the first synthetic archive test.
+cover these inputs and a synthetic pack checksum vector. Runtime comparisons
+and content-hosting rights remain open.
 
 ## Phase 1: World pack import and verification
 
@@ -109,10 +107,15 @@ for the first synthetic archive test.
    spells. It reported four unresolved text links and 230 rooms with unavailable
    maps separately. Synthetic tests reject duplicate keys, missing parts and
    broken cross-map exits, even when a same-number room exists locally.
-6. Build indexes by original key and write a temporary pack. Verify it with the
-   same reader used by `--verify` and gameplay, then publish it atomically.
+6. **Complete for pack v1.** `--output` writes a temporary pack and publishes
+   it atomically after [the same reader](../../src/pack.cpp) used by `--verify`
+   checks all 14 sections. The local pack was 40,815,732 bytes. Indexed lookups
+   matched all 38,754 definitions and 363 resources by key and bytes. Standalone
+   verification reproduced the exit count and warnings. A killed writer and a
+   file-size limit both left the previous pack intact. Synthetic tests cover
+   reordered ZIP and directory inputs, corrupt indexes and failed publication.
 
-Planned commands after step 6:
+With an existing private `content/` directory:
 
 ```sh
 ./nextmud --import ./local/WCCNT8PJ.ZIP --output ./content/world.pack
@@ -135,7 +138,7 @@ useful diagnostic and a nonzero exit status.
 
 ## Phase 2: World exploration
 
-- Load the pack read-only, without the source files or a second update pass.
+- Use the read-only [pack reader](../../src/pack.hpp) without source files or a second update pass.
 - Expose a local console using the same command processor planned for sessions.
 - Render room descriptions, exits, help, maps and prompts. Support CP437,
   ANSI and UTF-8 output where appropriate.

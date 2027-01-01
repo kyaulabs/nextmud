@@ -204,7 +204,7 @@ void exits() {
     test_data::put32(rooms, first + 0x374 + 36, 7);
     sync_room(files);
     const auto world = read_world(files);
-    if (world.exits != 2 || !world.definitions.contains({Kind::room, 7, 42})) {
+    if (world.references.exits != 2 || !world.definitions.contains({Kind::room, 7, 42})) {
         throw std::runtime_error("expected both local and cross-map exits");
     }
     test_data::put32(rooms, first + 0x374 + 36, 9);
@@ -245,14 +245,15 @@ void text_links() {
     test_data::put32(files.at("WCCTEXT2.VIR"), test_data::text_slot + 20, 77);
     test_data::put32(files.at("WCCUPDA2.DAT"), update_at(9) + 28, 77);
     const auto world = read_world(files);
-    if (world.unresolved_links.size() != 1 || world.unresolved_links[0].number != 0 ||
-        world.unresolved_links[0].part != 0 || world.unresolved_links[0].target != 77 ||
+    const auto& links = world.references.unresolved_links;
+    if (links.size() != 1 || links[0].number != 0 || links[0].part != 0 || links[0].target != 77 ||
         world.definitions.at({Kind::text, 0}).image[20] != 77) {
         throw std::runtime_error("expected warning by source key without removing the text link");
     }
     test_data::put32(files.at("WCCTEXT2.VIR"), test_data::text_slot + 16, 77);
     test_data::put32(files.at("WCCUPDA2.DAT"), update_at(9) + 24, 77);
-    if (!read_world(files).unresolved_links.empty() || !read_world(world_files()).unresolved_links.empty()) {
+    if (!read_world(files).references.unresolved_links.empty() ||
+        !read_world(world_files()).references.unresolved_links.empty()) {
         throw std::runtime_error("do not follow links or treat zero as a reference");
     }
 }
@@ -263,13 +264,13 @@ void room_maps() {
     constexpr auto map = test_data::fixed_slot + 811;
     std::copy_n("wccmap01.ans", 12, rooms.data() + map);
     sync_room(files);
-    if (read_world(files).missing_maps != 0) {
+    if (read_world(files).references.missing_maps != 0) {
         throw std::runtime_error("expected ASCII-folded map lookup");
     }
     rooms[map + 7] = '2';
     sync_room(files);
     const auto world = read_world(std::move(files));
-    if (world.missing_maps != 1 || world.maps.size() != 1 ||
+    if (world.references.missing_maps != 1 || world.maps.size() != 1 ||
         world.definitions.at({Kind::room, 0x80000001, 42}).image[818] != '2') {
         throw std::runtime_error("preserve and report a missing map without substitution");
     }

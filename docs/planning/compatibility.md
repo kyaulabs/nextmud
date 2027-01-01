@@ -343,8 +343,9 @@ The indexed bytes of each record are its canonical representation:
   byte strings. Compare string keys by unsigned bytes, shorter prefix first.
   Reject folded collisions within a section. Never use a locale for comparison.
 
-Check counts and ranges before allocation. Require exact consumption of each
-record. A string from a NUL-terminated field cannot contain NUL or reach its
+The [reader](../../src/pack.cpp) accepts packs up to 256 MiB and at most
+65,536 records per section. Check counts and ranges before allocation. Require
+exact consumption of each record. A string from a NUL-terminated field cannot contain NUL or reach its
 source width. Reject invalid checksums, identity mismatches and unresolved
 [room references](#rooms-and-references) before use, except for missing maps.
 Keep the warning policy for text links. Compute separate CRC-32 values for the
@@ -355,8 +356,9 @@ Compute SHA-256 over sections in the order above. Feed each ID and `u32` count,
 then each record's `u64` length and canonical bytes in key order. Include empty
 sections. Exclude the header, directory, indexes and update history. A layout-only
 change must reproduce this same stream. Increment the format version for an
-incompatible layout and reject unsupported versions. Use an established digest
-provider; the implementation choice remains open, not the algorithm.
+incompatible layout and reject unsupported versions. The importer and verifier
+use the system OpenSSL `libcrypto` EVP API. The digest identifies content, not
+its authenticity.
 
 **Synthetic framing check.** Include all sections but only one record: `TEXT`
 number 7, part 0, all other fixed fields zero and body `XY` (two ASCII bytes).
