@@ -59,3 +59,9 @@ jobs:
 
       - name: Lint Markdown
         run: markdownlint-cli2 --no-modules '*.md' 'docs/**/*.md' '.github/**/*.md'
+
+      - name: Build and test the native importer components
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build
+          ctest --test-dir build --output-on-failure --no-tests=error

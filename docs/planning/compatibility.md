@@ -47,6 +47,12 @@ ranges and duplicate folded paths. Never flatten directories, choose by size,
 execute installer code or extract files to disk. Accept stored or DEFLATE ZIP
 entries, check declared lengths and CRCs, and reject encryption and ZIP64.
 
+The [InstallShield indexer](../../src/installshield.cpp) accepts one component
+per name: 1–255 ASCII letters, digits, underscores, hyphens or periods, with no
+leading period. Only the root directory has an empty name. The index holds
+folded paths and stream offsets and sizes, not extracted bytes. It checks table
+lengths, directory membership, collisions and overlap, not DCL contents.
+
 Bound each input file at 128 MiB, each archive at 1,024 entries and cumulative
 expansion at 256 MiB, including intermediate streams. Check both declared sizes
 and actual output. Stop nesting after the resource ZIPs. These are policy limits:
