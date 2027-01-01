@@ -218,6 +218,23 @@ parameters, as well as every other type. This is a conservative offline rule,
 not proof of player permissions. A blocked direction does not reveal whether
 there is a hidden, locked or otherwise unsupported exit.
 
+**Command evidence.** The NT module branches on successive letters, ignoring
+case. It assigns an action at specific word endings rather than finding a
+unique prefix among available commands. For example, `s` means south, `se`
+means southeast and `st` through `status` select the status display. `he`,
+`br` and `c` select health, broadcast and cast, not help, brief and close.
+`q` and `quit` select quit, but `qu` and `qui` select the same mode as `brief`.
+The module checks `x` separately before normal dispatch. Look and door commands
+reuse the parser for a direction and accept only direction results there.
+
+**Command policy.** The [console](../../src/explore.cpp) defines fixed minimum
+lengths and exact aliases for [supported commands](../setup.md#explore-a-world-pack).
+It keeps `stats` as an exact alias: the inspected status branch accepts `stat`
+and `status` but not `stats`. It rejects unrelated suffixes even where the
+module appears to accept extra letters after `verb`. These are static findings,
+not a runtime check of every server or client alias. Unsupported commands do
+not lend their shortcuts to other verbs. Help topics use separate lookup rules.
+
 **Character evidence.** Static inspection of the NT module links initial
 Intellect and Agility to `u16` race fields at offsets 32 and 40. Race and class
 records each have ten parallel `u16` ability IDs and signed 16-bit values.
@@ -493,7 +510,7 @@ discrepancies, not transcripts, in Git. The brand demo is not a reference.
 
 | Behavior | Evidence | Comparison needed |
 | --- | --- | --- |
-| Commands | Documented, help 20: look inspects the room; a direction selects an adjacent room | Compare full and abbreviated forms, blocked sight and invalid verbs |
+| Commands | Static: [fixed shortcuts](#local-exploration) for supported actions. Help 20 describes directional look. | Check remaining verbs, client aliases and context-dependent dispatch |
 | Prompts | Documented, help 38: status modes change the prompt; full mode adds room information on Enter | Compare empty input in each mode, echo, line endings and ANSI resets |
 | Movement | Inferred from exit keys above; permission unknown | Try a blocked door, an allowed exit and a map change with a same-number room |
 | Text directives | Unknown: body encoding, conditions, actions and link traversal | Compare linked parts and a long block across the short-update boundary before and after startup |

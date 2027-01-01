@@ -22,15 +22,36 @@ std::string text(archive::Bytes bytes) {
     return {bytes.begin(), std::ranges::find(bytes, 0)};
 }
 
-struct Direction {
+// Fixed stopping points keep shortcuts stable even when other commands are unavailable.
+struct Word {
     std::string_view name;
-    std::string_view abbreviation;
+    std::size_t minimum;
+    std::string_view alias{};
+
+    bool matches(std::string_view token) const {
+        return (!alias.empty() && token == alias) || (token.size() >= minimum && name.starts_with(token));
+    }
 };
-constexpr Direction directions[]{
-    {"north", "n"}, {"south", "s"}, {"east", "e"}, {"west", "w"},
-    {"northeast", "ne"}, {"northwest", "nw"}, {"southeast", "se"}, {"southwest", "sw"},
-    {"up", "u"}, {"down", "d"},
+
+constexpr Word directions[]{
+    {"north", 5, "n"}, {"south", 5, "s"}, {"east", 3, "e"}, {"west", 4, "w"},
+    {"northeast", 6, "ne"}, {"northwest", 6, "nw"}, {"southeast", 6, "se"}, {"southwest", 6, "sw"},
+    {"up", 1}, {"down", 3, "d"},
 };
+
+std::string_view command_name(std::string_view token) {
+    constexpr Word commands[]{
+        {"look", 1}, {"exits", 3}, {"map", 2}, {"help", 3, "?"}, {"status", 2, "stats"},
+        {"brief", 3}, {"quiet", 2}, {"verbose", 4}, {"quit", 4, "q"}, {"x", 1},
+        {"picklock", 2}, {"open", 2}, {"close", 2},
+    };
+    for (const auto& word : commands) {
+        if (word.matches(token)) {
+            return word.name;
+        }
+    }
+    return {};
+}
 
 bool traversable(const Exit& exit) {
     return exit.target.room && ((exit.type == 0 && !exit.first) || exit.type == 8) &&
@@ -265,7 +286,7 @@ Reply Explorer::operate(DoorKey key, std::string_view verb, std::int16_t modifie
     } else if (verb == "close" && door == Door::open) {
         doors_[key] = Door::closed;
         return {Event::closed};
-    } else if (character_ && (verb == "pick" || verb == "pi") && door == Door::locked) {
+    } else if (character_ && verb == "picklock" && door == Door::locked) {
         std::random_device random;
         const int roll = std::uniform_int_distribution<int>(0, 99)(random);
         if (!character_->can_pick(modifier, roll)) {
@@ -290,7 +311,15 @@ Reply Explorer::command(std::string_view input) {
     if (cmd.empty()) {
         return describe(room_.image, View::brief);
     }
-    if (cmd == "stats" && character_) {
+    const auto token = std::string_view(cmd).substr(0, cmd.find_first_of(" \t"));
+    const auto argument = trim(std::string_view(cmd).substr(token.size()));
+    const auto verb = command_name(token);
+    const bool looking = verb == "look";
+    const bool operating = character_ && (verb == "open" || verb == "close" || verb == "picklock");
+    if (!argument.empty() && !looking && !operating && verb != "help") {
+        return {Event::unknown};
+    }
+    if (character_ && verb == "status") {
         const auto& c = *character_;
         return {Event::stats, {}, {"Race: " + c.race, "Class: " + c.profession,
                                   "Level: " + std::to_string(c.level),
@@ -298,42 +327,35 @@ Reply Explorer::command(std::string_view input) {
                                   "Agility: " + std::to_string(c.agility),
                                   "Picklocks: " + std::to_string(c.picklocks)}};
     }
-    if (cmd == "quit") {
+    if (verb == "quit" || verb == "x") {
         return {Event::quit};
     }
-    if (cmd == "brief" || cmd == "verbose") {
-        brief_ = cmd == "brief";
+    if (verb == "brief" || verb == "quiet" || verb == "verbose") {
+        brief_ = verb != "verbose";
         return {brief_ ? Event::brief : Event::verbose};
     }
-    if (cmd == "help") {
+    if (verb == "help") {
+        if (!argument.empty()) {
+            return help_topic(pack_, std::string(argument));
+        }
         auto menu = resource(pack_, "HELP", "HL1B0");
         if (!menu.body.empty()) {
             return menu;
         }
         return {Event::help, {}, pack_.help_topics()};
     }
-    if (cmd == "map") {
+    if (verb == "map") {
         return resource(pack_, "ANSI", text(archive::Bytes(room_.image).subspan(811, 13)));
     }
-    if (cmd.starts_with("help ") || cmd.starts_with("help\t")) {
-        return help_topic(pack_, std::string(trim(std::string_view(cmd).substr(5))));
-    }
-    if (cmd == "exits") {
+    if (verb == "exits") {
         return describe(room_.image, View::exits);
     }
-    const auto verb = std::string_view(cmd).substr(0, cmd.find_first_of(" \t"));
-    const bool looking = verb == "look" || verb == "l";
-    const bool picking = verb == "pick" || verb == "pi";
-    const bool operating = character_ && (verb == "open" || verb == "close" || picking);
-    std::string_view direction = cmd;
-    if (looking || operating) {
-        direction = trim(direction.substr(verb.size()));
-        if (looking && direction.empty()) {
-            return describe(room_.image);
-        }
+    if (looking && argument.empty()) {
+        return describe(room_.image);
     }
+    const auto direction = looking || operating ? argument : token;
     for (std::size_t i = 0; i < std::size(directions); ++i) {
-        if (direction != directions[i].name && direction != directions[i].abbreviation) {
+        if (!directions[i].matches(direction)) {
             continue;
         }
         const auto exit = room_exit(room_.image, i);

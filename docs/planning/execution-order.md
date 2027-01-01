@@ -148,8 +148,11 @@ useful diagnostic and a nonzero exit status.
   return trip, the bundled map, all 264 help resources, 131 topic headings and
   all 20 menu entries. Of 426 distinct keywords, 397 identify one page, 15
   resolve by exact heading and 14 remain ambiguous.
-  [Synthetic tests](../../tests/explore.cpp) cover room views,
-  help lookup, denied movement and a round trip across maps.
+  [Synthetic tests](../../tests/explore.cpp) cover room views, help lookup,
+  denied movement and a round trip across maps.
+- **Complete for supported commands.** [Fixed shortcuts](../setup.md#explore-a-world-pack)
+  distinguish `s` from `st` and `q` from `qu`. Movement, inspection and door
+  commands accept the same direction spellings.
 - **Complete for simple paired doors.** An optional [level-one character](../../src/character.cpp)
   derives Picklocks from the selected race and class. The console keeps door
   changes local to one session. Synthetic tests cover denial, unlocking, opening,

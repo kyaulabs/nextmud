@@ -84,6 +84,22 @@ void character_stats() {
     }
 }
 
+void status_shortcuts() {
+    const Pack pack(encode_pack(school()));
+    Explorer scout(pack, trainee);
+    Explorer visitor(pack, start);
+    const auto expected = render(scout.command("stats"), false);
+    for (auto word : {"st", " StA\t", "stat", "statu", "status"}) {
+        if (render(scout.command(word), false) != expected || visitor.command(word).event != Event::unknown) {
+            throw std::runtime_error("status shortcuts require a character and show the same stats");
+        }
+    }
+    if (scout.command("st extra").event != Event::unknown || scout.command("statl").event != Event::unknown ||
+        scout.command("n").name != "Ridge" || scout.command("S").name != "Pond" || scout.location() != start) {
+        throw std::runtime_error("status must not claim other commands or the south shortcut");
+    }
+}
+
 void ambiguous_character() {
     auto world = school();
     auto& copy = world.definitions[{Kind::clas, 11}].image;
@@ -230,6 +246,29 @@ void opening_a_pair() {
     }
 }
 
+void door_shortcuts() {
+    const Pack pack(encode_pack(workshop()));
+    Explorer scout(pack, trainee);
+    for (auto command : {"p nw", "o nw", "c nw", "pic", "op n w", "cl se extra", "loc nw", "picklocks nw"}) {
+        if (scout.command(command).event != Event::unknown) {
+            throw std::runtime_error("reject other verbs and malformed door commands");
+        }
+    }
+    for (auto word : {"pic nw", "pickl nw", "picklo nw", "pickloc nw", "picklock nw"}) {
+        if (Explorer(pack, trainee).command(word).event != Event::unlocked ||
+            Explorer(pack).command(word).event != Event::unknown) {
+            throw std::runtime_error("picklock prefixes require a character");
+        }
+    }
+    if (scout.command("op nw").event != Event::locked || scout.command("PiC\tNorthw").event != Event::unlocked ||
+        scout.command("ope nw").event != Event::opened || scout.command("lo nw").name != "Loft" ||
+        scout.command("loo").name != "Porch" || scout.command("northw").name != "Loft" ||
+        scout.command("cl southe").event != Event::closed || scout.command("lo se").event != Event::closed_door ||
+        scout.command("op se").event != Event::opened || scout.command("se").name != "Porch") {
+        throw std::runtime_error("short verbs and directions must use the same shared door state");
+    }
+}
+
 void door_return_trip() {
     const Pack pack(encode_pack(workshop()));
     Explorer scout(pack, trainee);
@@ -275,6 +314,25 @@ void visible_exits() {
     }
 }
 
+void mode_shortcuts() {
+    const Pack pack(encode_pack(trail()));
+    Explorer player(pack, start);
+    for (auto word : {"br", "b", "v", "ve", "ver", "verbx", "quit now", "quite", "q extra"}) {
+        if (player.command(word).event != Event::unknown) {
+            throw std::runtime_error("unassigned or unrelated commands must not change modes or quit");
+        }
+    }
+    for (auto word : {"bri", "brie", "qu", "QUI", "quie", "quiet"}) {
+        if (player.command(word).event != Event::brief || player.command("verb").event != Event::verbose) {
+            throw std::runtime_error("quiet and brief share a mode; qu and qui must not quit");
+        }
+    }
+    if (player.command("verbo").event != Event::verbose || player.command("verbos").event != Event::verbose ||
+        player.command("Q").event != Event::quit || player.command("x").event != Event::quit) {
+        throw std::runtime_error("recognize verbose prefixes and exact quit shortcuts");
+    }
+}
+
 void movement_views() {
     auto world = trail();
     std::copy_n("Boulders", 8, world.definitions.at({Kind::room, 1, 2}).image.data() + 314);
@@ -314,6 +372,26 @@ void directional_look() {
     }
     if (!player.command("ne").lines.empty() || player.location() != RoomId{2, 1}) {
         throw std::runtime_error("directional look must not change the arrival mode");
+    }
+}
+
+void direction_shortcuts() {
+    const Pack pack(encode_pack(trail()));
+    Explorer player(pack, start);
+    for (auto word : {"no", "nor", "nort", "so", "sou", "sout", "ea", "we", "wes", "do", "sea", "northx"}) {
+        if (player.command(word).event != Event::unknown) {
+            throw std::runtime_error("directions do not accept every unambiguous prefix");
+        }
+    }
+    for (auto word : {"eas", "dow", "northw", "southe", "se", "southw"}) {
+        if (player.command(word).event != Event::blocked) {
+            throw std::runtime_error("short directions must still check access");
+        }
+    }
+    if (player.command("look northe").name != "Grove" || player.command("l nort").event != Event::unknown ||
+        player.location() != start || player.command("Northea").name != "Grove" ||
+        player.command("southwes").name != "Pond" || player.location() != start) {
+        throw std::runtime_error("use the same directional shortcuts to inspect, move and return");
     }
 }
 
@@ -395,6 +473,17 @@ nextmud::World guide() {
     return world;
 }
 
+void help_shortcuts() {
+    const Pack pack(encode_pack(guide()));
+    Explorer player(pack, start);
+    if (player.command("hel").event != Event::help || player.command("?").event != Event::help ||
+        render(player.command("HeL\t routes"), false) != "b\n" || render(player.command("? trail"), false) != "c\n" ||
+        player.command("hel topics").event != Event::topics || player.command("he").event != Event::unknown ||
+        player.command("h").event != Event::unknown || player.command("?trail").event != Event::unknown) {
+        throw std::runtime_error("help shortcuts keep topic lookup separate and reserve he for health");
+    }
+}
+
 void named_help() {
     const Pack pack(encode_pack(guide()));
     Explorer player(pack, start);
@@ -462,6 +551,17 @@ void topic_layout() {
     const auto expected = "Available help topics:\n" + std::string(70, 'a') + ", Ridge,\nLake.\n";
     if (render(list, false) != expected || render(list, true) != expected) {
         throw std::runtime_error("wrap the comma-separated list at 78 columns including punctuation");
+    }
+}
+
+void information_shortcuts() {
+    const Pack pack(encode_pack(trail()));
+    Explorer player(pack, start);
+    if (player.command("ma").event != Event::unavailable || player.command("exi").event != Event::exits ||
+        player.command("exit").event != Event::exits || player.command("e").event != Event::blocked ||
+        player.command("m").event != Event::unknown || player.command("ex").event != Event::unknown ||
+        player.command("exi n").event != Event::unknown || player.command("ma extra").event != Event::unknown) {
+        throw std::runtime_error("map and exit list shortcuts start at ma and exi; e stays east");
     }
 }
 
@@ -598,6 +698,7 @@ int main() {
     try {
         look();
         character_stats();
+        status_shortcuts();
         ambiguous_character();
         picklocks_skill();
         practice_room();
@@ -605,20 +706,25 @@ int main() {
         unsupported_doors();
         picking_unlocks_only();
         opening_a_pair();
+        door_shortcuts();
         door_return_trip();
         brief_refresh();
         visible_exits();
+        mode_shortcuts();
         movement_views();
         directional_look();
+        direction_shortcuts();
         movement();
         restricted_paths();
         help();
         help_menu();
+        help_shortcuts();
         named_help();
         repeated_heading();
         help_prefixes();
         topic_list();
         topic_layout();
+        information_shortcuts();
         maps();
         resource_limit();
         plain_output();

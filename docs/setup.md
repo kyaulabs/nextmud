@@ -172,21 +172,28 @@ By default, the console starts in the first room in pack order with a supported
 path to another room and back. If no such pair exists, it starts in the first
 room. This is an exploration aid, not the original character starting location.
 
-* Press Enter for the room name and exits. `look` or `l` shows the full room.
-  `look north` or `l n` inspects an accessible neighbor without moving.
-* `brief` hides descriptions when moving. `verbose` restores them (the default).
-  The setting lasts for the session. `exits` lists supported directions.
+Shortcuts are fixed, not guessed from the commands available in your session.
+You can type any prefix from the indicated minimum through the full word.
+For example, `l`, `lo`, `loo` and `look` all show the full room.
+
+* Press Enter for the room name and exits. `look north` or `l n` inspects an
+  accessible neighbor without moving. `exits` (`exi`) lists supported directions.
+* `brief` (`bri`) and `quiet` (`qu`) hide descriptions when moving. `verbose`
+  (`verb`) restores them. The default is `verbose`.
 * Type a direction in full or use `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`,
-  `u` or `d`. Commands ignore ASCII case. Lines over 256 bytes are discarded.
-* `help` opens the pack's menu. `help topics` lists topic headings, not every
+  `u` or `d`. Directions also accept `eas`, `dow` and diagonal prefixes from
+  the sixth letter (`northe`, `northw`, `southe`, `southw`). `nor` and `sou`
+  do not move you. Commands ignore ASCII case. Lines over 256 bytes are discarded.
+* `help` (`hel` or `?`) opens the pack's menu. `help topics` lists topic headings, not every
   keyword. Try `help look` or `help set`. If an exact keyword matches several
   headings, the first one with a matching page wins. Use another keyword, a
   unique prefix or a resource ID to reach a different page. Without a menu,
   `help` lists commands and IDs. Some pages describe gameplay not yet implemented.
-* `map` displays the room's bundled map if present. The console limits each
+* `map` (`ma`) displays the room's bundled map if present. The console limits each
   help or map body to 64 KiB.
-* `quit` or end of input closes the session. There is no network, account or
-  save file. Restart to return to the entry point.
+* `q`, `quit`, `x` or end of input closes the session. **`qu` and `qui` switch
+  to quiet mode, not quit.** There is no account or save file. Restart to return
+  to the entry point.
 
 Without a character, only [plain exits and map changes](planning/compatibility.md#local-exploration)
 are available. To practice with a level-one character, set `race` and `class`
@@ -200,12 +207,13 @@ names stop the console before play.
 Character sessions prefer a starting room with a return route and a door
 that gives a picking bonus. If none qualifies, the default start applies.
 
-* `stats` shows race, class, level, Intellect, Agility and Picklocks. A zero
-  Picklocks skill cannot unlock a door, even with a bonus.
-* `open <direction>` reports a lock or opens an unlocked door. `pick <direction>`
-  (or `pi`) tries to unlock it. A successful pick leaves the door closed.
-* Walk through an open door as usual. `close <direction>` closes it without
-  relocking it. Both sides share state until you quit. Use `look` to refresh.
+* `stats` or `status` (`st`, `sta`, `stat`, `statu`) shows race, class, level,
+  Intellect, Agility and Picklocks. **`s` always means south.**
+* `open <direction>` (`op`) reports a lock or opens an unlocked door. Try
+  `picklock <direction>` (`pi`, `pic`, `pick`, etc.) to unlock it. A zero
+  skill cannot succeed. A successful pick leaves the door closed.
+* Walk through an open door as usual. `close <direction>` (`cl`) closes it
+  without relocking it. Both sides share state until you quit. Use `look` to refresh.
 
 Only [simple paired doors](planning/compatibility.md#local-exploration) are
 supported. Other restricted routes stay hidden. Searches, keys, gates, traps,
