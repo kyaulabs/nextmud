@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.9.0) [0.9.0](https://github.com/kyaulabs/nextmud/compare/v0.8.0...v0.9.0) - (2027-01-01)
+
+### 🚀 Features
+
+- [Console] Add room views and named help topics ([d9abbb1](https://github.com/kyaulabs/nextmud/commit/d9abbb14b12180ba2d95ec625f20b0832f4f930e907ed5dcc34559ee30d10f63))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.8.0) [0.8.0](https://github.com/kyaulabs/nextmud/compare/v0.7.1...v0.8.0) - (2027-01-01)
 
 ### 🚀 Features
