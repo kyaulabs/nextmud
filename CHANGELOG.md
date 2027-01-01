@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.11.0) [0.11.0](https://github.com/kyaulabs/nextmud/compare/v0.10.0...v0.11.0) - (2027-01-01)
+
+### 🚀 Features
+
+- [Console] Support fixed command abbreviations ([cbf262e](https://github.com/kyaulabs/nextmud/commit/cbf262edb08fe7fdf10906d93885e786c399e46986fa0c8e3bd7b917b8a66ce6))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.10.0) [0.10.0](https://github.com/kyaulabs/nextmud/compare/v0.9.2...v0.10.0) - (2027-01-01)
 
 ### 🚀 Features
