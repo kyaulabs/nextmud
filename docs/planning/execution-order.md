@@ -145,9 +145,10 @@ useful diagnostic and a nonzero exit status.
 - **Complete for basic exploration.** The console shows rooms, supported exits,
   help, maps and prompts in UTF-8. Enter refreshes the short view. A directional
   look inspects a supported neighbor without moving. Local checks exercised a
-  return trip, all 264 help resources, 131 topic headings, 397 unambiguous
-  keywords and the bundled map. Of 20 menu entries, 19 resolve and one is
-  ambiguous. [Synthetic tests](../../tests/explore.cpp) cover room views,
+  return trip, the bundled map, all 264 help resources, 131 topic headings and
+  all 20 menu entries. Of 426 distinct keywords, 397 identify one page, 15
+  resolve by exact heading and 14 remain ambiguous.
+  [Synthetic tests](../../tests/explore.cpp) cover room views,
   help lookup, denied movement and a round trip across maps.
 - **Pending.** Verify [movement restrictions](compatibility.md#local-exploration),
   searches, hidden exits, doors and keys. Test discovery and door state on

@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.9.2) [0.9.2](https://github.com/kyaulabs/nextmud/compare/v0.9.1...v0.9.2) - (2027-01-01)
+
+### 🐛 Bug Fixes
+
+- [Console] Resolve shared help keywords by exact heading ([3e63648](https://github.com/kyaulabs/nextmud/commit/3e63648a1b6e03e12a874df7e1fc40fe4fe6f63bc58bae53ae6f1be4cf89fa23))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.9.1) [0.9.1](https://github.com/kyaulabs/nextmud/compare/v0.9.0...v0.9.1) - (2027-01-01)
 
 ### 🐛 Bug Fixes
