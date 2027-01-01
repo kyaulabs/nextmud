@@ -1,4 +1,5 @@
 #include "sources.hpp"
+#include "btrieve_fixture.hpp"
 #include "installshield_fixture.hpp"
 #include "zip_fixture.hpp"
 
@@ -58,10 +59,10 @@ std::vector<Member> fixture() {
     return members;
 }
 
-int run(const fs::path& source, const char* option = "--import") {
+int run(const fs::path& source, const char* mode = "--check-archives", const char* option = "--import") {
     const auto child = fork();
     if (child == 0) {
-        execl(NEXTMUD_EXE, "nextmud", option, source.c_str(), "--check-archives", nullptr);
+        execl(NEXTMUD_EXE, "nextmud", option, source.c_str(), mode, nullptr);
         _exit(127);
     }
     int status = 0;
@@ -92,7 +93,8 @@ void reads_outer_zip(const fs::path& root) {
     if (run(source) != 0 || run(extracted) != 0) {
         throw std::runtime_error("archive check failed on a valid source");
     }
-    if (run(source, "--pack") != 2 || run(extracted / "extra.zip") != 1) {
+    if (run(source, "--check-archives", "--pack") != 2 || run(source, "--unknown") != 2 ||
+        run(extracted / "extra.zip") != 1) {
         throw std::runtime_error("expected distinct usage and corrupt source failures");
     }
     if (nextmud::read_sources(source) != files || nextmud::read_sources(extracted) != files) {
@@ -110,6 +112,49 @@ void rejects(const fs::path& path, std::string_view reason) {
         throw;
     }
     throw std::runtime_error("expected rejection: " + std::string(reason));
+}
+
+void checks_records(const fs::path& root) {
+    const auto dir = root / "records";
+    fs::create_directory(dir);
+    auto members = fixture();
+    auto database = [&](std::string_view name) -> Bytes& {
+        for (auto& member : members) {
+            if (member.name == name && !member.is_template) {
+                return member.content;
+            }
+        }
+        throw std::runtime_error("missing test database");
+    };
+    database("wccitem2.vir") = test_data::v5(1072);
+    database("WCCUPDA2.DAT") = test_data::v5(2020);
+    database("wccitem2.vir")[4096 + 6] = 1;
+    database("WCCUPDA2.DAT")[4096 + 6] = 1;
+    auto fixed = [&](std::string_view name, std::uint16_t size, std::uint16_t width) {
+        auto& bytes = database(name);
+        bytes = test_data::v6(size, width);
+        bytes[4u * size + 6] = 1;
+    };
+    fixed("WCCRACE2.VIR", 4096, 126);
+    fixed("WCCCLAS2.VIR", 4096, 156);
+    fixed("WCCMP002.VIR", 4096, 1544);
+    fixed("WCCSHOP2.VIR", 4096, 504);
+    fixed("WCCSPEL2.VIR", 4096, 260);
+    fixed("WCCKNMS2.VIR", 1536, 756);
+    fixed("WCCMSG2.VIR", 4096, 256);
+    fixed("WCCACTS2.VIR", 4096, 1010);
+    auto& text = database("WCCTEXT2.VIR");
+    text = test_data::v6(2048, 24, true);
+    test_data::put16(text, 2048 + 0x1c, 0);
+    save(dir / "WCCMMUD.Z", test_data::installshield(members));
+    if (run(dir, "--check-records") != 0) {
+        throw std::runtime_error("expected all synthetic databases to pass");
+    }
+    database("WCCUPDA2.DAT")[0x1c] = 2;
+    save(dir / "WCCMMUD.Z", test_data::installshield(members));
+    if (run(dir, "--check-records") != 1 || run(dir) != 0) {
+        throw std::runtime_error("only the record check should reject inconsistent database counts");
+    }
 }
 
 void unsafe_sources(const fs::path& root) {
@@ -151,6 +196,7 @@ int main() {
     try {
         TempDirectory root;
         reads_outer_zip(root.path);
+        checks_records(root.path);
         unsafe_sources(root.path);
         resource_profile(root.path);
     } catch (const std::exception& error) {

@@ -6,7 +6,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(ZLIB REQUIRED)
-add_library(nextmud_import STATIC src/installshield.cpp src/dcl.cpp src/zip.cpp src/sources.cpp)
+add_library(nextmud_import STATIC
+    src/installshield.cpp src/dcl.cpp src/zip.cpp src/sources.cpp src/btrieve.cpp)
 target_link_libraries(nextmud_import PRIVATE ZLIB::ZLIB)
 target_include_directories(nextmud_import PUBLIC src)
 
@@ -32,4 +33,8 @@ if(BUILD_TESTING)
     add_dependencies(source_tests nextmud)
     target_compile_definitions(source_tests PRIVATE NEXTMUD_EXE="$<TARGET_FILE:nextmud>")
     add_test(NAME sources COMMAND source_tests)
+
+    add_executable(btrieve_tests tests/btrieve.cpp)
+    target_link_libraries(btrieve_tests PRIVATE nextmud_import)
+    add_test(NAME btrieve COMMAND btrieve_tests)
 endif()

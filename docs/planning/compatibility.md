@@ -123,6 +123,20 @@ provided the page interpretation. Reproduce the count as follows:
    prefix before decoding. Do not stop at the first hole or silently discard
    excess records after reaching the expected count.
 
+The [native reader](../../src/btrieve.cpp) uses the [stock layouts](../../src/btrieve.hpp)
+to bound each page and slot. It requires whole pages and does not allocate by
+untrusted record count. The v5 files use version byte 4 at `0x07`; `0xFFFF` at
+`0x22` means recovery is required. The v5 update file has 19,619 physical pages
+but declares only 19,606. Scanning the full file would go beyond the active range.
+
+For v6, the control count at `0x26`/`0x28` is one past the last mapped logical
+page, **not** a limit on physical page addresses. Require both copies of each
+pair to carry the expected signature and ordinal (`u16` at 2, zero for `FC`,
+starting at one for `PP`). Compare the 32-bit generations independently. Ignore
+unallocated entries of type zero. Check identities for index pages (`0x80`)
+but never interpret their contents as records. On any failure, discard the
+result rather than recovering a different generation or emitting partial counts.
+
 ## Fixed fields
 
 **Inferred.** The `wgsdfcvt/*.CVT` field lists describe packed layouts, not
@@ -208,6 +222,13 @@ fragment index. Read the indexed 16-bit offset backwards from the page end.
 Mask the high bit and use the next non-deleted offset toward the page start as
 the end. Each v6 fragment starts with the next pointer; index 255 ends the chain.
 Reject cycles, missing pages, overlapping ranges and out-of-bounds lengths.
+
+The reader uses the `u16` fragment count at byte 10 and requires offsets to
+stay between the 12-byte header and the backwards directory. The directory
+includes a final end offset. Skip `0xFFFF` deleted entries before masking the
+high bit. A live fragment may be used only once across the database. Require
+exactly 2,000 body bytes and a NUL within them, but retain all bytes for the
+later update comparison.
 
 Each of the 3,467 source records used one fragment with 2,000 text bytes. Every
 update matched the first 2,012 bytes of its source record. Only 1,988 text bytes
@@ -348,6 +369,7 @@ comparison targets for this release, not constants to substitute for decoding.
 | Truncated stream, unsafe path, duplicate root entry or invalid size | Nonzero exit, contextual diagnostic, no new pack |
 | DCL back-reference before output, valid streams exceeding the combined budget, or corrupt nested CRC | Stop at the offending layer without publishing |
 | `--import` with `--check-archives` on a ZIP and its extracted tree, then a symlink or duplicate root | Both valid inputs yield identical files; reject unsafe variants without writing output |
+| Wrong v5 control flags, page count beyond EOF, partial page, or extra live slot | Reject inconsistent input without returning partial records |
 | Stale control page, reversed PAT pair, shadow data page, hole before valid slot | Count each active record once; reject conflicting or out-of-range mappings |
 | One record per fixed layout with nonzero bytes after each NUL, then a field missing its NUL | Ignore tails only after image comparison; reject the unterminated field without borrowing a byte from its neighbor |
 | Two maps share a room number; a map-change exit targets the other one | Lookup selects the other map even when the current map has a matching number |

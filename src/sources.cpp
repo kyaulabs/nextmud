@@ -1,5 +1,6 @@
 #include "sources.hpp"
 #include "archive_bytes.hpp"
+#include "btrieve.hpp"
 #include "installshield.hpp"
 #include "zip.hpp"
 
@@ -150,10 +151,10 @@ SourceFiles read_sources(const std::filesystem::path& source) {
     };
 
     SourceFiles files;
-    for (const auto name : {"WCCRACE2.VIR", "WCCCLAS2.VIR", "WCCMP002.VIR", "WCCSHOP2.VIR",
-                            "WCCITEM2.VIR", "WCCSPEL2.VIR", "WCCKNMS2.VIR", "WCCMSG2.VIR",
-                            "WCCTEXT2.VIR", "WCCACTS2.VIR", "WCCUPDA2.DAT", "WCCMMHLP.MSG",
-                            "WCCTEXT.MSG", "WCCMAP01.ANS"}) {
+    for (const auto& layout : databases) {
+        files.emplace(layout.name, read_member(layout.name));
+    }
+    for (const auto name : {"WCCMMHLP.MSG", "WCCTEXT.MSG", "WCCMAP01.ANS"}) {
         files.emplace(name, read_member(name));
     }
     for (const std::string type : {"BAN", "EMB", "HSE", "STA", "STO"}) {

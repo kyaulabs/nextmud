@@ -105,22 +105,28 @@ directory inputs. They do not need the original files or a network service.
 
 ## Check an installation
 
-With an authorized copy of MajorMUD 1.11p-WG3NT, run **one** of these commands:
+To check an authorized copy of MajorMUD 1.11p-WG3NT, pass the outer ZIP or its
+extracted directory. The directory must contain `WCCMMUD.Z` at its root. Use
+real paths, not symlinks. Do not pass the inner file itself.
 
 ```sh
-./build/nextmud --import ./local/WCCNT8PJ.ZIP --check-archives
-./build/nextmud --import /path/to/extracted-directory --check-archives
+./build/nextmud --import ./local/WCCNT8PJ.ZIP --check-records
+./build/nextmud --import /path/to/extracted-directory --check-records
 ```
 
-The directory must contain `WCCMMUD.Z` at its root. Do not pass the inner file
-itself. Use real paths, not symlinks. The check reads the selected streams in
-memory, validates their lengths and ZIP CRCs, and reports the file count and
-byte total. It never launches the installer, writes a pack or touches saves.
+`--check-records` checks the archives, reads the [eleven databases](planning/compatibility.md#finding-records)
+and reports each record count. It checks the page layouts, occupied slots,
+variable text fragments and character field boundaries. It does **not** check
+keys or references, compare or apply updates, or write a world pack.
 
-Exit status `0` means the [archive checks](planning/compatibility.md#selecting-the-source)
-passed, **not** that the databases are valid. Status `1` indicates an input or
-read failure and `2` indicates incorrect arguments. The planned `--output` and
-`--verify` modes are not available yet.
+To check only the [archive layers](planning/compatibility.md#selecting-the-source),
+replace `--check-records` with `--check-archives`. This checks selected stream
+lengths and ZIP CRCs and reports the file count and byte total. Neither mode
+runs installer code, writes extracted files or touches saves.
+
+Exit status `0` means the selected checks passed. Status `1` indicates an input
+or read failure and `2` indicates incorrect arguments. The planned `--output`
+and `--verify` modes are not available yet.
 
 ## Optional Discord notifications
 
