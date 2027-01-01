@@ -1,0 +1,200 @@
+# NextMUD development plan
+
+Import operator-supplied MajorMUD 1.11p Worldgroup NT data into a versioned,
+indexed binary world pack. Keep the originals unchanged. The independent C++20
+engine loads the world from the pack alone, without Worldgroup, Btrieve or the
+original DLLs. Target 1,024 simultaneous players in one shared world.
+
+**Phase 0 is in progress.** The [compatibility specification](compatibility.md)
+records the first read-only scan, the draft pack format and the remaining checks.
+See the [feasibility study](feasibility.md) for architecture and capacity targets.
+No engine, CLI or load test exists yet. Commands below are proposed interfaces.
+
+| Phase | Deliverable | Estimated effort |
+| --- | --- | ---: |
+| [0](#phase-0-research-and-specification) | Compatibility specification | 1–3 weeks |
+| [1](#phase-1-world-pack-import-and-verification) | World pack importer and verifier | 3–6 weeks |
+| [2](#phase-2-world-exploration) | Local exploration | 2–4 weeks |
+| [3](#phase-3-multiplayer-foundation) | Shared persistent world | 3–6 weeks |
+| [4](#phase-4-core-gameplay) | Character progression and economy | 4–8 weeks |
+| [5](#phase-5-combat-and-magic) | Playable encounters | 6–12 weeks |
+| [6](#phase-6-advanced-world-behavior) | Scripted interactions and social systems | 6–12 weeks |
+| [7](#phase-7-compatibility-and-security) | Tested release candidate | 4–10 weeks |
+| [8](#phase-8-enhancements) | Optional extensions and native client | Scope separately |
+
+These are planning ranges for one experienced developer working full-time, not
+commitments. The original estimate was 2–3 months to local exploration, 3–5 to
+basic multiplayer, 5–9 to a playable alpha, 8–15 to substantial compatibility
+and 12–24 or more to mature validation. Revisit the Phase 1 estimate once the
+pack format is specified. Re-estimate later phases after import and the first
+combat comparisons. Permission delays and Phase 8 are outside those ranges.
+
+## How to verify progress
+
+Complete each phase's acceptance checks and review the result before relying on
+it in the next phase. Record the version, evidence, failures and remaining gaps.
+Keep classic behavior as the baseline; record intentional differences separately.
+[Release each verified milestone](../releasing.md) automatically, starting with
+`v0.1.0` for the compatibility baseline and brand pack. A milestone can deliver
+part of a phase without claiming the whole phase is complete.
+
+Use synthetic data in public tests. Keep authorized installation media, private
+transcripts, accounts and generated game content out of the repository.
+
+For implementation, add one failing behavior test at a time, make it pass, then
+refactor. Starting in Phase 1, use CMake's `Ninja` generator for local and CI
+builds and run tests with CTest. Later phases extend the suite through the same
+public inputs players and operators use.
+
+```sh
+cmake -S . -B build -G Ninja
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+## Phase 0: Research and specification
+
+- Pin the first source format to MajorMUD 1.11p-WG3NT. Distinguish it from
+  DOS releases, earlier field maps, edited realms and optional MajorMUD Plus.
+- Specify archive paths, populated files versus templates, Btrieve page formats,
+  record layouts, keys, encodings, variable fields and update ordering.
+- Specify the [world pack](compatibility.md#world-pack-v1) layout, byte order,
+  indexes, checksums and version rules. Define how to identify equivalent content
+  independently of the source archive and pack format version.
+- Catalog commands, prompts, timers, text directives and combat rules. Mark each
+  as observed, documented, inferred or unknown. Record source and version.
+- Define [synthetic fixtures](compatibility.md#acceptance-cases) and authorized
+  comparisons. Target Linux x86-64 first. Keep the SSH deployment decision
+  separate from offline import and verification.
+
+**Acceptance:** A reviewer can trace each supported input to evidence and a
+planned test. The specification lists unknowns, unsupported inputs and permission
+boundaries. Unresolved rights do not become assumptions of permission.
+
+## Phase 1: World pack import and verification
+
+1. Add the native build and test target. Start with a small synthetic archive
+   containing a populated database and a same-named empty template.
+2. Accept an extracted directory or ZIP only through `--import`. Support DEFLATE,
+   InstallShield `.Z`, PKWARE DCL and nested resource archives. Bound input
+   sizes, decompression and offsets. Never execute installer code.
+3. Read the required Btrieve 5.x and 6.x page layouts, select the active control
+   record and follow variable-length records. Decode Worldgroup fields explicitly.
+4. Decode world definitions, messages, ANSI and supplementary descriptions.
+   Apply updates once in sequence during import. Follow the [short text policy](compatibility.md#updates-and-text):
+   preserve and report matching incomplete text; reject a conflicting prefix.
+5. Validate keys and references. Report duplicate, missing, ambiguous, malformed
+   and unsupported records by file and location. Distinguish known stock anomalies
+   from corruption; never silently repair the source.
+6. Build indexes by original key and write a temporary pack. Verify it with the
+   same reader used by `--verify` and gameplay, then publish it atomically.
+
+```sh
+./nextmud --import ./local/WCCNT8PJ.ZIP --output ./content/world.pack
+./nextmud --pack ./content/world.pack --verify
+```
+
+**Acceptance:** Import an authorized copy and report the [baseline counts](feasibility.md#installation-media),
+including 26,720 rooms and 38,754 numbered updates. Resolve 62,352 exit targets
+and report 110 preserved short text updates. Verify the pack without the source
+files present. Compare indexed lookups, representative fields and update effects
+against expected values. Equivalent ZIP and directory inputs must produce
+byte-identical packs. Neither command changes the originals or writes live state.
+
+An interrupted or failed import leaves any previous pack intact. Verification
+never rewrites the pack. Test corrupt source fixtures, truncated packs, bad
+indexes, checksum mismatches and unsupported versions. Each must produce a
+useful diagnostic and a nonzero exit status.
+
+## Phase 2: World exploration
+
+- Load the pack read-only, without the source files or a second update pass.
+- Expose a local console using the same command processor planned for sessions.
+- Render room descriptions, exits, help, maps and prompts. Support CP437,
+  ANSI and UTF-8 output where appropriate.
+- Implement movement, searches, hidden exits, doors, keys and blocked paths.
+
+**Acceptance:** A repeatable console transcript traverses linked rooms, discovers
+an exit, demonstrates both denied and successful movement and returns to the
+starting room. The same scenario runs without a socket or database service.
+
+## Phase 3: Multiplayer foundation
+
+- Add native nonblocking sockets, session management, bounded input and output,
+  terminal negotiation and opt-in Telnet for trusted test environments.
+- Implement accounts, character creation, visibility, communication, disconnects
+  and reconnects. Do not send reusable credentials over plaintext Telnet.
+- Introduce a single owner for world state, a monotonic scheduler and a separate
+  snapshot and transaction journal. Bind saves to the pack's content identity
+  and the save schema version.
+
+**Acceptance:** Two clients see each other, exchange messages and observe the
+same movements. A slow reader cannot stall the world. Disconnect, reconnect and
+restart preserve committed characters and locations without duplicate sessions.
+The server starts with the pack alone on a fresh deployment. It rejects saves
+for different content unless explicitly migrated.
+
+## Phase 4: Core gameplay
+
+- Implement character attributes, inventory, equipment, encumbrance, currency,
+  shops, banking, experience and progression.
+- Make transfers between players, shops, banks and the ground atomic. Preserve
+  committed changes through restart and reject invalid actions without side effects.
+
+**Acceptance:** Two players racing for one item produce exactly one owner. A
+buy, equip, sell, deposit and withdraw scenario reconciles balances and inventory
+before and after restart. Test weight limits and progression thresholds.
+
+## Phase 5: Combat and magic
+
+- Schedule monster spawning, AI, combat rounds, regeneration and respawns.
+- Implement attacks, armor, mitigation, spell effects, duration, resistance,
+  death, recovery, loot and experience awards.
+- Use controlled time and randomness in tests. Compare outcomes with authorized
+  observations; treat community calculators as hypotheses, not definitive rules.
+
+**Acceptance:** Replay a seeded multiplayer encounter with melee, a timed spell,
+death, loot and respawn. Verify ordering and single awards. Compare randomized
+outcomes over repeated trials and document unresolved formula differences.
+
+## Phase 6: Advanced world behavior
+
+- Implement a restricted text-block interpreter for conditions, actions, NPC
+  interactions and quest progress. Validate references and bound execution and
+  recursion. Do not expose shell commands or arbitrary file access.
+- Add traps, hidden locations, scripted exits, parties, gangs, gang houses and
+  advanced commands. Report unsupported directives and affected content.
+
+**Acceptance:** A quest changes an NPC response and unlocks a route only for
+eligible players. Party and gang permissions survive reconnect. Cyclic, malformed
+and unsupported scripts fail safely without blocking unrelated players.
+
+## Phase 7: Compatibility and security
+
+- Compare prompts, spacing, colors, line endings, combat messages and timing
+  against authorized transcripts. Exercise MegaMUD navigation and automation.
+- Resolve the [SSH deployment trade-off](feasibility.md#networking-and-ssh).
+  Verify negotiated key exchange, host identity and player authentication. Test
+  rejection of disallowed fallback, shell access and forwarding.
+- Add operator controls and verify authorization, backups, restore, interrupted
+  writes, crash recovery and rollback to a compatible snapshot and journal.
+- Load-test the whole deployment, including the SSH gateway if used. Exercise
+  active players, crowded rooms, slow readers, reconnect bursts, combat and saves.
+
+**Acceptance:** Report results against the [performance targets](feasibility.md#capacity-and-performance)
+on named hardware with a reproducible workload. Record client compatibility,
+security checks, recovery results and known deviations. Resolve content-hosting
+rights and any dependency exceptions before public deployment.
+
+## Phase 8: Enhancements
+
+- Keep verified classic behavior available. Make changes to balance, capacity or
+  legacy mechanics explicit and optional rather than silently changing saves.
+- Scope improved administration, additional data versions, edited realms and
+  custom worlds independently. Define save migration and rollback for each.
+- Build the native client on the secure transport. Add a structured interface
+  only if terminal output cannot support the required features.
+
+**Acceptance:** Each enabled enhancement has a test for its new behavior and a
+regression test with it disabled. Classic clients still work. Demonstrate a
+reversible migration before changing persistent formats.

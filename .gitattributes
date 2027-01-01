@@ -12,3 +12,6 @@
 *.ico binary
 *.pdf binary
 *.zip binary
+
+# Preserve the supplied brand pack byte-for-byte, including ANSI terminal CRLF.
+brand/** -text whitespace=cr-at-eol

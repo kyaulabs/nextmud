@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NextMUD | The Wyrm brand library</title>
+<link rel="icon" href="08-Website/icons/favicon-dark.svg">
+<style>
+@font-face{font-family:Crimson;src:url(08-Website/fonts/serif.woff2)}@font-face{font-family:Inter;src:url(08-Website/fonts/sans.woff2)}@font-face{font-family:Plex;src:url(08-Website/fonts/mono.woff2)}
+*{box-sizing:border-box}body{margin:0 auto;max-width:1600px;background:#1b1d1f;color:#f7efda;font:15px/1.5 Inter,Arial,sans-serif;padding:0 5vw 70px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #454c4c;padding:22px 0;flex-wrap:wrap;gap:18px}
+header img{width:176px}nav{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+a,button{font:inherit;color:inherit;cursor:pointer;text-decoration:none}
+a:hover{text-decoration:underline}
+small,article a{font:13px Plex,monospace;text-transform:uppercase;letter-spacing:.1em}
+small{color:#edbc6f}
+h1,h2{font-family:Crimson,Georgia,serif;font-weight:400;margin:0;letter-spacing:-.024em}
+h1{font-size:clamp(48px,6vw,86px);line-height:1.15;margin:12px 0}h2{font-size:30px;line-height:1.15}
+.intro{margin:42px 0 30px}p{margin:0;color:#b5c1be}
+#tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}
+button,.cta{border:1px solid #616765;border-radius:4px;padding:9px 14px;background:transparent;font-size:14px}
+button:hover{border-color:#edbc6f}
+.cta,button[aria-pressed=true]{background:#edbc6f;color:#1b1d1f;border-color:#edbc6f}
+article{margin-top:30px}article h2{margin-bottom:17px}
+.pair{display:grid;grid-template-columns:1fr 1fr;border:1px solid #454c4c}
+figure{margin:0;min-width:0;padding:20px 5% 30px;display:flex;flex-direction:column;gap:27px;justify-content:space-between}
+.light{background:#faf6e9;color:#20292b}
+figcaption{display:flex;align-items:center;justify-content:space-between;gap:18px;font:13px Plex,monospace;text-transform:uppercase;letter-spacing:.12em}
+figcaption span{margin-right:auto}
+figure img{width:100%;height:clamp(150px,17vw,244px);object-fit:contain;display:block}
+.lg img{height:clamp(270px,34vw,540px)}.sm img{height:96px}
+@media(max-width:700px){.pair{grid-template-columns:1fr}nav{gap:13px;font-size:14px}button{padding:8px 10px}.intro{margin:24px 0}.lg img{height:auto;max-height:510px}}
+</style>
+<header><img src="08-Website/assets/logo-dark.svg" alt="NextMUD"><nav><a href="10-Guide/dark/NextMUD-Guide-dark.pdf">Dark PDF</a><a href="10-Guide/light/NextMUD-Guide-light.pdf">Light PDF</a><a class="cta" href="08-Website/index.html">Open website</a></nav></header>
+<div class="intro"><small>The Wyrm / NextMUD</small><h1>Brand library</h1><p>Compare the same artwork on both surfaces. Choose SVG or PNG to open the source file.</p></div>
+<div id="tabs"></div><main></main>
+<script>
+const index={"Identity":[["Identity Board","09-Identity/light/identity-board","lg"]],"Logos":[["Logo","01-Marks/light/logo",""],["Logo One Color","01-Marks/light/logo-one-color",""],["Seal","01-Marks/light/seal",""],["Stacked One Color","01-Marks/light/stacked-one-color",""],["Stacked","01-Marks/light/stacked",""],["Wordmark One Color","01-Marks/light/wordmark-one-color",""],["Wordmark","01-Marks/light/wordmark",""],["Wyrm One Color","01-Marks/light/wyrm-one-color",""],["Wyrm","01-Marks/light/wyrm",""]],"Icons":[["App","02-Icons/light/app","sm"],["Icon 16","02-Icons/light/icon-16","sm"],["Icon 24","02-Icons/light/icon-24","sm"],["Icon 32","02-Icons/light/icon-32","sm"],["Icon 48","02-Icons/light/icon-48","sm"],["Icon 64","02-Icons/light/icon-64","sm"],["Icon 96","02-Icons/light/icon-96","sm"],["Icon 128","02-Icons/light/icon-128","sm"],["Icon 180","02-Icons/light/icon-180","sm"],["Icon 192","02-Icons/light/icon-192","sm"],["Icon 256","02-Icons/light/icon-256","sm"],["Icon 512","02-Icons/light/icon-512","sm"],["Icon 1024","02-Icons/light/icon-1024","sm"],["Maskable","02-Icons/light/maskable","sm"],["Small Wyrm","02-Icons/light/small-wyrm","sm"]],"Color":[["ANSI 16","03-Color/light/ansi-16","lg"],["Brand Palette","03-Color/light/brand-palette","lg"],["DOS Reference","03-Color/light/dos-reference","lg"]],"Terminal":[["Classic Preview","04-Terminal/light/classic-preview","lg"],["Welcome","04-Terminal/light/welcome","lg"]],"Social":[["Avatar 1000x1000","05-Social/light/avatar-1000x1000",""],["Community Cover 1920x1080","05-Social/light/community-cover-1920x1080",""],["Link Card 1200x630","05-Social/light/link-card-1200x630",""],["Portrait Post 1080x1350","05-Social/light/portrait-post-1080x1350",""],["Profile Banner 1500x500","05-Social/light/profile-banner-1500x500",""],["Square Post 1080x1080","05-Social/light/square-post-1080x1080",""],["Story 1080x1920","05-Social/light/story-1080x1920",""]],"Art":[["Wyrmhold","06-Art/light/wyrmhold","lg"]],"Screens":[["Components","07-Interface/light/components","lg"],["Desktop Dead End","07-Interface/light/desktop-404","lg"],["Desktop Guide","07-Interface/light/desktop-guide","lg"],["Desktop Home","07-Interface/light/desktop-home","lg"],["Desktop Terminal","07-Interface/light/desktop-play","lg"],["Desktop Style","07-Interface/light/desktop-style","lg"],["Mobile Dead End","07-Interface/light/mobile-404","lg"],["Mobile Guide","07-Interface/light/mobile-guide","lg"],["Mobile Home","07-Interface/light/mobile-home","lg"],["Mobile Terminal","07-Interface/light/mobile-play","lg"],["Mobile Style","07-Interface/light/mobile-style","lg"]],"Glyphs":[["Arrow","07-Interface/light/glyphs/arrow","sm"],["Blade","07-Interface/light/glyphs/blade","sm"],["Book","07-Interface/light/glyphs/book","sm"],["Chat","07-Interface/light/glyphs/chat","sm"],["Close","07-Interface/light/glyphs/close","sm"],["Compass","07-Interface/light/glyphs/compass","sm"],["Download","07-Interface/light/glyphs/download","sm"],["Heart","07-Interface/light/glyphs/heart","sm"],["Inventory","07-Interface/light/glyphs/inventory","sm"],["Key","07-Interface/light/glyphs/key","sm"],["Map","07-Interface/light/glyphs/map","sm"],["Menu","07-Interface/light/glyphs/menu","sm"],["Moon","07-Interface/light/glyphs/moon","sm"],["Potion","07-Interface/light/glyphs/potion","sm"],["Shield","07-Interface/light/glyphs/shield","sm"],["Sun","07-Interface/light/glyphs/sun","sm"],["Terminal","07-Interface/light/glyphs/terminal","sm"],["Tower","07-Interface/light/glyphs/tower","sm"]],"Guide":[["01 The Wyrm","10-Guide/light/pages/01-the-wyrm","lg"],["02 Primary Signature","10-Guide/light/pages/02-primary-signature","lg"],["03 Logo Variants","10-Guide/light/pages/03-logo-variants","lg"],["04 Interface Palette","10-Guide/light/pages/04-interface-palette","lg"],["05 Type And Voice","10-Guide/light/pages/05-type-and-voice","lg"],["06 Wyrm ANSI Colors","10-Guide/light/pages/06-wyrm-ansi-colors","lg"],["07 Classic DOS Colors","10-Guide/light/pages/07-classic-dos-colors","lg"],["08 Terminal Setup","10-Guide/light/pages/08-terminal-setup","lg"],["09 Interface Elements","10-Guide/light/pages/09-interface-elements","lg"],["10 Website","10-Guide/light/pages/10-website","lg"],["11 Social Formats","10-Guide/light/pages/11-social-formats","lg"],["12 Delivery Guide","10-Guide/light/pages/12-delivery-guide","lg"]]}
+function show(id){
+ document.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===id?'true':'false'))
+ document.querySelector('main').innerHTML=index[id].map(([title,file,scale])=>'<article><h2>'+title+'</h2><div class="pair '+scale+'">'+['light','dark'].map(mode=>{
+ const n=file.replace('/light/','/'+mode+'/')
+ return '<figure class="'+mode+'"><figcaption><span>'+mode+'</span><a href="'+n+'.svg">SVG</a><a href="'+n+'.png">PNG</a></figcaption><img src="'+n+'.png" alt="'+mode+' '+title+'"></figure>'
+ }).join('')+'</div></article>').join('')
+}
+for(const id of Object.keys(index)){
+ const b=document.createElement('button');b.textContent=id;b.dataset.id=id;b.onclick=()=>show(id);document.getElementById('tabs').append(b)
+}
+show('Identity')
+</script></html>

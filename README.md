@@ -1,45 +1,49 @@
-﻿# 📘 template
+﻿<h1 align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/01-Marks/dark/logo.svg">
+    <source media="(prefers-color-scheme: light)" srcset="brand/01-Marks/light/logo.svg">
+    <img src="brand/01-Marks/light/logo.svg" alt="NextMUD" width="340">
+  </picture>
+</h1>
 
 [https://kyaulabs.com/](https://kyaulabs.com/)
 
-[![Contributor Covenant](https://img.shields.io/badge/contributor%20covenant-2.1-4baaaa.svg?logo=open-source-initiative&logoColor=4baaaa)](CODE_OF_CONDUCT.md) &nbsp; [![Conventional Commits](https://img.shields.io/badge/conventional%20commits-1.0.0-fe5196?style=flat&logo=conventionalcommits)](https://www.conventionalcommits.org/en/v1.0.0/) &nbsp; [![GitHub](https://img.shields.io/github/license/kyaulabs/template?logo=creativecommons)](LICENSE) &nbsp; [![Betterleaks](https://img.shields.io/badge/protected%20by-betterleaks-blue?logo=git&logoColor=seagreen&color=seagreen)](https://github.com/betterleaks/betterleaks)\
-[![Semantic Versioning](https://img.shields.io/github/v/release/kyaulabs/template?include_prereleases&logo=semver&sort=semver)](https://semver.org) &nbsp; [![Discord](https://img.shields.io/discord/88713030895943680?logo=discord&color=blue&logoColor=white)](https://discord.gg/DSvUNYm)
+[![Contributor Covenant](https://img.shields.io/badge/contributor%20covenant-2.1-4baaaa.svg?logo=open-source-initiative&logoColor=4baaaa)](CODE_OF_CONDUCT.md) &nbsp; [![Conventional Commits](https://img.shields.io/badge/conventional%20commits-1.0.0-fe5196?style=flat&logo=conventionalcommits)](https://www.conventionalcommits.org/en/v1.0.0/) &nbsp; [![GitHub](https://img.shields.io/github/license/kyaulabs/nextmud?logo=creativecommons)](LICENSE) &nbsp; [![Betterleaks](https://img.shields.io/badge/protected%20by-betterleaks-blue?logo=git&logoColor=seagreen&color=seagreen)](https://github.com/betterleaks/betterleaks)\
+[![Semantic Versioning](https://img.shields.io/github/v/release/kyaulabs/nextmud?include_prereleases&logo=semver&sort=semver)](https://semver.org) &nbsp; [![Discord](https://img.shields.io/discord/88713030895943680?logo=discord&color=blue&logoColor=white)](https://discord.gg/DSvUNYm)
 
 ## About
 
-Start a KYAU Labs repository with signed commits, staged secret scanning,
-contribution guidelines and a GitHub Actions policy check. Add the build, tests
-and packaging for your own stack.
+NextMUD is a planned C++20 multiplayer engine for operator-supplied MajorMUD
+1.11p Worldgroup NT data. An explicit import step will convert the original files
+into an indexed, read-only world pack. The server will use the pack without
+Worldgroup, Btrieve or the original DLLs.
+
+**Status:** Research and planning. There is no runnable engine or importer yet.
 
 * [Quick Start](#quick-start)
 * [Included Files](#included-files)
 * [Prerequisites](#prerequisites)
-* [Customization Checklist](#customization-checklist)
+* [Contributor Checklist](#contributor-checklist)
 * [Documentation](#documentation)
 * [Attribution](#attribution)
 
 ## Quick Start
 
-Choose **Use this template → Create a new repository** or run the following
-with an authenticated GitHub CLI. Replace `my-project` and choose the intended
-visibility before running it.
+Clone NextMUD with the GitHub CLI:
 
 ```sh
-name=my-project
-gh repo create "kyaulabs/$name" --template kyaulabs/template --private --clone
-cd "$name"
+gh repo clone kyaulabs/nextmud
+cd nextmud
 ```
 
-Follow [repository setup](docs/setup.md) to create `develop` from the same
-history as `main`. Review the hooks before enabling them in each clone:
-
-```sh
-chmod u+x .github/hooks/*
-git config --local core.hooksPath .github/hooks
-```
+Start with the [development plan](docs/planning/execution-order.md). To contribute,
+follow the [repository setup guide](docs/setup.md) and create a [work branch](CONTRIBUTING.md#git-flow)
+from `origin/develop`.
 
 ## Included Files
 
+* `docs/planning/` contains the feasibility study, development phases and acceptance checks.
+* The [brand pack](brand/README.md) includes artwork, terminal palettes and a standalone website demo.
 * `.editorconfig`, `.gitattributes` and `.gitignore` set portable editor and Git defaults.
 * `.github/hooks/`, `commitlint.config.cjs` and `cliff.toml` handle local checks and changelogs.
 * `.github/` includes ownership, funding, issue, PR and release templates,
@@ -49,21 +53,23 @@ git config --local core.hooksPath .github/hooks
 
 ## Prerequisites
 
-Use Git with GPG signing, Bash, [Betterleaks](https://github.com/betterleaks/betterleaks),
-Node.js and Commitlint. Maintainers also use GitHub CLI and git-cliff.
-See [tool installation](docs/setup.md#tools) for versions and commands.
+Contributors need Git with GPG signing, Bash, GitHub CLI, [Betterleaks](https://github.com/betterleaks/betterleaks),
+Node.js and Commitlint. Maintainers also use git-cliff. See [tool installation](docs/setup.md#tools)
+for versions and commands.
 
-## Customization Checklist
+The planned build uses a C++20 compiler, CMake, Ninja and CTest.
 
-* [ ] Replace the template title, description, badges, example commands and links.
-* [ ] Confirm the [license](LICENSE), owners, funding and private reporting contacts.
-* [ ] Tailor the ignore rules, contributor instructions and agent guidance.
-* [ ] Add project tests, build commands and any required CI jobs.
-* [ ] Verify the hooks, `main` and `develop`, bot permissions and required checks.
-* [ ] Review release instructions before publishing anything.
+## Contributor Checklist
+
+* [ ] Review [CONTRIBUTING.md](CONTRIBUTING.md) and enable the repository hooks.
+* [ ] Use synthetic test data. Keep original game files, world packs and saves out of Git.
+* [ ] Run the [repository checks](docs/setup.md#repository-policy) before opening a pull request.
 
 ## Documentation
 
+* [Development plan](docs/planning/execution-order.md)
+* [Compatibility specification and world pack](docs/planning/compatibility.md)
+* [Feasibility study and architecture](docs/planning/feasibility.md)
 * [Repository setup and GitHub settings](docs/setup.md)
 * [Issues, commits and pull requests](CONTRIBUTING.md)
 * [Releases and back-merges](docs/releasing.md)

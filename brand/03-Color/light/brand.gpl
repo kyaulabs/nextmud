@@ -1,0 +1,14 @@
+GIMP Palette
+Name: NextMUD light
+Columns: 8
+#
+250 246 233  bg
+ 32  41  43  ink
+174  65  28  red
+131  81  24  gold
+ 80  94  93  muted
+240 234 220  panel
+205 200 184  line
+198 222 218  soft
+250 246 233  onaccent
+ 33 103 101  pine

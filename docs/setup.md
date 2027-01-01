@@ -1,29 +1,13 @@
-# Repository setup
+# NextMUD repository setup
 
-## Create the repository
+Clone [kyaulabs/nextmud](https://github.com/kyaulabs/nextmud) using the
+[Quick Start](../README.md#quick-start). In an existing clone, make sure the
+remote for the upstream project points to `kyaulabs/nextmud`. If you work from
+a fork, keep `origin` pointed at your fork.
 
-Use the [Quick Start](../README.md#quick-start). Copy the default branch only:
-GitHub creates independent histories when generating all template branches.
-You do not need to remove `.git`, initialize a new history or make an empty commit.
-
-Check `gh repo view --json defaultBranchRef` and `git branch -a`. For a new
-repository, make `main` the default and create `develop` from the same commit.
-If GitHub used another default name, rename it to `main` in GitHub first, then
-fetch the new name. If both branches already exist, do not recreate them.
-
-```sh
-git fetch origin
-gh api --method POST 'repos/{owner}/{repo}/git/refs' \
-  -f ref=refs/heads/develop -f sha="$(git rev-parse origin/main)"
-git fetch origin
-git switch --track origin/develop
-```
-
-Make customizations on a [work branch](../CONTRIBUTING.md#git-flow). Replace
-the README, including its badge targets and clone command. Confirm the existing
-AGPL license is appropriate before accepting contributions. Keep the chosen
-license in `LICENSE` so local links resolve. Add stack-specific ignores using
-[GitHub's examples](https://github.com/github/gitignore) as needed.
+Install the tools below, then create a [work branch](../CONTRIBUTING.md#git-flow)
+from the latest upstream `develop`. Submit changes by pull request. Do not push
+directly to `main` or `develop`.
 
 ## Tools
 
@@ -31,7 +15,7 @@ Configure [GitHub-verified GPG signing](https://docs.github.com/en/authenticatio
 for the author account. Install Git, Bash, GitHub CLI, Node.js 24 with npm,
 [Betterleaks](https://github.com/betterleaks/betterleaks#installation) 2.0.3 and
 [git-cliff](https://git-cliff.org/docs/installation/) 2.14 or newer.
-If your project does not already provide Commitlint:
+Install Commitlint if it is not already available:
 
 ```sh
 npm install -g @commitlint/cli@21.2.2 @commitlint/config-conventional@21.2.2
@@ -58,9 +42,9 @@ Check inherited organization settings before adding repository overrides.
    and the social preview (1280 × 640). Update `.github/FUNDING.yml`,
    `.github/CODEOWNERS`, support links and security contacts. Code owners need
    write access. Enable private vulnerability reporting where available.
-2. Under **Collaborators and teams**, grant `kyaulabs-bot` **Write** only for
-   projects using the KYAU Labs bot workflow. Verify the bot can open PRs and
-   merge approved heads. Do not grant administrator access for routine merges.
+2. Under **Collaborators and teams**, verify that `kyaulabs-bot` has **Write**
+   access to NextMUD and can open PRs and merge approved heads. Do not grant
+   administrator access for routine merges.
 3. Under **Actions**, allow the pinned actions used by the project. The policy
    workflow needs only read access to repository contents. Review the plan's
    [Actions billing and storage allowances](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
@@ -85,9 +69,7 @@ on `main` or `develop`. Keep release branches; remove merged work branches.
 
 [Repository policy](../.github/workflows/repository-policy.yml) checks commits,
 secret exposure, shell scripts, hook modes, Markdown, configuration files and
-stale project links. In a derived repository, replace template badge URLs,
-repository links and clone instructions before requesting review. Run these
-checks locally with the corresponding tools installed:
+stale project links. Run these checks from the NextMUD repository root:
 
 ```sh
 git fetch origin
@@ -103,13 +85,10 @@ The metadata check needs Python 3.11+ and PyYAML. Install ShellCheck,
 actionlint and markdownlint-cli2 for linting. Run `actionlint` at the project
 root to check all workflows. Use the workflow's pinned versions for parity.
 Dependabot checks GitHub Actions weekly; review updates before merging.
-Add application-specific builds and tests separately.
 
-Review each [workflow example](https://github.com/kyaulabs/template-workflows)
-before copying it. Some run on pushes or completed workflows, not just manual
-requests. Check triggers, action versions, runner trust, permissions and secrets.
-See [Unity activation](https://github.com/kyaulabs/template-workflows/blob/develop/docs/unity-activation.md)
-for Unity projects.
+The [development plan](planning/execution-order.md#how-to-verify-progress)
+describes the CMake, Ninja and CTest workflow for Phase 1. Before adding build
+jobs, review triggers, action versions, runner trust, permissions and secrets.
 
 ## Optional Discord notifications
 

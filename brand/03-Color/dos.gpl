@@ -1,0 +1,20 @@
+GIMP Palette
+Name: NextMUD DOS
+Columns: 8
+#
+  0   0   0  black
+170   0   0  red
+  0 170   0  green
+170  85   0  yellow
+  0   0 170  blue
+170   0 170  magenta
+  0 170 170  cyan
+170 170 170  white
+ 85  85  85  brightBlack
+255  85  85  brightRed
+ 85 255  85  brightGreen
+255 255  85  brightYellow
+ 85  85 255  brightBlue
+255  85 255  brightMagenta
+ 85 255 255  brightCyan
+255 255 255  brightWhite
