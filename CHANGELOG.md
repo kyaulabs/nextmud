@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.7.1) [0.7.1](https://github.com/kyaulabs/nextmud/compare/v0.7.0...v0.7.1) - (2027-01-01)
+
+### 🐛 Bug Fixes
+
+- [Console] Separate exit directions with commas ([f62c224](https://github.com/kyaulabs/nextmud/commit/f62c224473c6d1742883a61955cbe8a3575acd7f3112d0d061af57d2e3f1ef48))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.7.0) [0.7.0](https://github.com/kyaulabs/nextmud/compare/v0.6.0...v0.7.0) - (2027-01-01)
 
 ### 🚀 Features

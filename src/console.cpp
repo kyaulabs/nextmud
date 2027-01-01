@@ -112,9 +112,9 @@ std::string render(const Reply& reply, bool color) {
         if (reply.exits.empty()) {
             out += " none";
         }
-        for (const auto name : reply.exits) {
-            out += ' ';
-            out += name;
+        for (std::size_t i = 0; i < reply.exits.size(); ++i) {
+            out += i == 0 ? " " : ", ";
+            out += reply.exits[i];
         }
         return out + '\n';
     case Event::help:
