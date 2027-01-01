@@ -13,8 +13,11 @@ add_library(nextmud_import STATIC
 target_link_libraries(nextmud_import PRIVATE ZLIB::ZLIB OpenSSL::Crypto)
 target_include_directories(nextmud_import PUBLIC src)
 
+add_library(nextmud_explore STATIC src/explore.cpp src/console.cpp)
+target_link_libraries(nextmud_explore PUBLIC nextmud_import)
+
 add_executable(nextmud src/main.cpp)
-target_link_libraries(nextmud PRIVATE nextmud_import)
+target_link_libraries(nextmud PRIVATE nextmud_explore)
 
 include(CTest)
 if(BUILD_TESTING)
@@ -47,4 +50,8 @@ if(BUILD_TESTING)
     add_executable(pack_tests tests/pack.cpp)
     target_link_libraries(pack_tests PRIVATE nextmud_import ZLIB::ZLIB)
     add_test(NAME pack COMMAND pack_tests)
+
+    add_executable(explore_tests tests/explore.cpp)
+    target_link_libraries(explore_tests PRIVATE nextmud_explore)
+    add_test(NAME explore COMMAND explore_tests)
 endif()

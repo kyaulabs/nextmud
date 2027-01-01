@@ -1,6 +1,7 @@
 #include "world.hpp"
 #include "archive_bytes.hpp"
 #include "import_limits.hpp"
+#include "room.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -221,12 +222,10 @@ void ReferenceChecker::check(const DefinitionKey& key, const Record& record) con
         ++report.missing_maps;
     }
     for (std::size_t i = 0; i < 10; ++i) {
-        const auto destination = u32(image, 0x338 + 4 * i);
+        const auto [map, destination] = room_exit(image, i).target;
         if (!destination) {
             continue;
         }
-        const auto type = u16(image, 0x360 + 2 * i);
-        const auto map = type == 8 ? u32(image, 0x374 + 4 * i) : key.first;
         if (!contains({Kind::room, map, destination})) {
             throw std::runtime_error("broken exit " + std::to_string(i) + " to map " +
                                      std::to_string(map) + ", room " + std::to_string(destination));

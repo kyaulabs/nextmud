@@ -8,6 +8,7 @@
 #include <zlib.h>
 
 #include <cstdlib>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -65,6 +66,13 @@ int run(const fs::path& source, const char* mode = "--check-archives", const cha
         const char* output = nullptr) {
     const auto child = fork();
     if (child == 0) {
+        const int empty = open("/dev/null", O_RDONLY);
+        if (empty < 0 || dup2(empty, STDIN_FILENO) == -1) {
+            _exit(126);
+        }
+        if (empty != STDIN_FILENO) {
+            close(empty);
+        }
         execl(NEXTMUD_EXE, "nextmud", option, source.c_str(), mode, output, nullptr);
         _exit(127);
     }
@@ -176,6 +184,10 @@ void verifies_pack(const fs::path& root) {
     if (run(path, "--verify", "--pack") != 0 || before != fs::last_write_time(path)) {
         throw std::runtime_error("expected read-only standalone verification");
     }
+    if (run(path, "--console", "--pack") != 0 || before != fs::last_write_time(path) ||
+        run(path, "--console") != 2) {
+        throw std::runtime_error("expected local console using only the verified pack");
+    }
     const auto link = root / "linked.pack";
     fs::create_symlink(path.filename(), link);
     if (run(link, "--verify", "--pack") != 1 || run(path, "--verify") != 2) {
@@ -183,7 +195,7 @@ void verifies_pack(const fs::path& root) {
     }
     bytes.back() ^= 1u;
     save(path, bytes);
-    if (run(path, "--verify", "--pack") != 1) {
+    if (run(path, "--verify", "--pack") != 1 || run(path, "--console", "--pack") != 1) {
         throw std::runtime_error("corrupt pack passed verification");
     }
 }

@@ -202,6 +202,28 @@ initial values in the pack. Only seed mutable fields such as floor inventory,
 active monsters, owners and door state when creating a world. A restart or
 reimport must not reset them.
 
+## Local exploration
+
+**Inferred.** The [Silvermere direction and exit codes](https://github.com/jnfisher/silvermere/blob/main/crates/silvermere-types/src/enums.rs)
+suggest the slot order north, south, east, west, northeast, northwest, southeast,
+southwest, up and down. A local count of reverse links supports those opposite
+pairs: 9,422 north/south, 9,402 east/west, 5,715 northeast/southwest, 5,190
+northwest/southeast and 846 up/down. The pairs alone cannot prove the labels.
+
+**Policy.** The [console](../../src/explore.cpp) shows and follows a nonzero
+exit only for type 0 with all four parameters zero or type 8 with only the
+map parameter in use. On the stock pack this admits 56,010 ordinary exits and
+288 map changes. It excludes 1,035 type 0 and eight type 8 exits with extra
+parameters, as well as every other type. This is a conservative offline rule,
+not proof of player permissions. A blocked direction does not reveal whether
+there is a hidden, locked or otherwise unsupported exit.
+
+The [renderer](../../src/console.cpp) converts CP437 to UTF-8 and normalizes
+line endings. It allows only reset, intensity and basic foreground/background
+SGR codes from help and map resources on a color terminal. It never executes
+text directives. Compare search, key and door behavior with authorized evidence
+and synthetic scenarios before enabling those actions on stock packs.
+
 ## Updates and text
 
 **Observed.** The v5 update file has 19,378 data pages, two slots per page and

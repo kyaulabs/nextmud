@@ -1,14 +1,17 @@
 #include "btrieve.hpp"
+#include "console.hpp"
 #include "pack.hpp"
 #include "sources.hpp"
 #include "world.hpp"
 
 #include <array>
 #include <cstddef>
+#include <cstdlib>
 #include <exception>
 #include <iostream>
 #include <sstream>
 #include <string_view>
+#include <unistd.h>
 
 namespace {
 
@@ -44,19 +47,26 @@ int main(int argc, char** argv) {
     const std::string_view mode = argc == 4 ? argv[3] : "";
     const std::string_view command = argc > 1 ? argv[1] : "";
     const bool verify = command == "--pack" && mode == "--verify";
+    const bool console = command == "--pack" && mode == "--console";
     const bool check = command == "--import" && (mode == "--check-archives" ||
                        mode == "--check-records" || mode == "--check-world");
     const bool output = argc == 5 && command == "--import" && std::string_view(argv[3]) == "--output";
-    if (!verify && !check && !output) {
+    if (!verify && !console && !check && !output) {
         std::cerr << "Usage: nextmud --import <ZIP or directory> "
                      "--check-archives|--check-records|--check-world\n"
                      "       nextmud --import <ZIP or directory> --output <world.pack>\n"
-                     "       nextmud --pack <world.pack> --verify\n";
+                     "       nextmud --pack <world.pack> --verify|--console\n";
         return 2;
     }
     try {
-        if (verify) {
+        if (verify || console) {
             const auto pack = nextmud::read_pack(argv[2]);
+            if (console) {
+                nextmud::Explorer player(pack);
+                const bool color = isatty(STDOUT_FILENO) && !std::getenv("NO_COLOR");
+                nextmud::run_console(player, std::cin, std::cout, color);
+                return 0;
+            }
             std::cout << pack.count("ROOM") << " rooms, " << pack.count("TEXT") << " texts\n";
             report_references(pack.references());
             std::cout << "Pack verified. Content SHA-256: " << pack.identity() << '\n';
@@ -93,8 +103,8 @@ int main(int argc, char** argv) {
         std::cout << "Archive check passed: " << files.size() << " source files, " << bytes
                   << " bytes. Database records not checked. No pack written.\n";
     } catch (const std::exception& error) {
-        if (output) {
-            std::cerr << "Import failed: " << error.what() << '\n';
+        if (output || console) {
+            std::cerr << (console ? "Console" : "Import") << " failed: " << error.what() << '\n';
             return 1;
         }
         const auto label = verify ? "Pack" : mode == "--check-world" ? "World" :
