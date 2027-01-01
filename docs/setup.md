@@ -168,9 +168,9 @@ The console opens a verified v1 pack, not the original ZIP:
 ./build/nextmud --pack ./content/world.pack --console
 ```
 
-The console starts in the first room in pack order with a supported path to
-another room and back. If no such pair exists, it starts in the first room.
-This is an exploration aid, not the original character starting location.
+By default, the console starts in the first room in pack order with a supported
+path to another room and back. If no such pair exists, it starts in the first
+room. This is an exploration aid, not the original character starting location.
 
 * Press Enter for the room name and exits. `look` or `l` shows the full room.
   `look north` or `l n` inspects an accessible neighbor without moving.
@@ -188,9 +188,28 @@ This is an exploration aid, not the original character starting location.
 * `quit` or end of input closes the session. There is no network, account or
   save file. Restart to return to the entry point.
 
-Only [plain exits and map changes](planning/compatibility.md#local-exploration)
-are available. Unsupported routes are omitted and give the same response as
-missing exits. Searches, doors and keys are not enabled.
+Without a character, only [plain exits and map changes](planning/compatibility.md#local-exploration)
+are available. To practice with a level-one character, set `race` and `class`
+to exact names from your pack. Case does not matter. Missing or ambiguous
+names stop the console before play.
+
+```sh
+./build/nextmud --pack ./content/world.pack --console --character "$race" "$class"
+```
+
+Character sessions prefer a starting room with a return route and a door
+that gives a picking bonus. If none qualifies, the default start applies.
+
+* `stats` shows race, class, level, Intellect, Agility and Picklocks. A zero
+  Picklocks skill cannot unlock a door, even with a bonus.
+* `open <direction>` reports a lock or opens an unlocked door. `pick <direction>`
+  (or `pi`) tries to unlock it. A successful pick leaves the door closed.
+* Walk through an open door as usual. `close <direction>` closes it without
+  relocking it. Both sides share state until you quit. Use `look` to refresh.
+
+Only [simple paired doors](planning/compatibility.md#local-exploration) are
+supported. Other restricted routes stay hidden. Searches, keys, gates, traps,
+equipment and character saves are not enabled.
 
 On a color terminal, room titles use bright cyan, descriptions light gray,
 exits green and blocked movement bright red. The terminal palette determines

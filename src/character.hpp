@@ -1,0 +1,27 @@
+#pragma once
+
+#include "pack.hpp"
+
+namespace nextmud {
+
+struct CharacterChoice {
+    std::string_view race;
+    std::string_view profession;
+};
+
+// A level-one exploration character, not saved account data.
+struct Character {
+    Character(const Pack& pack, CharacterChoice choice);
+
+    std::string race;
+    std::string profession;
+    static constexpr int level = 1;
+    int intellect;
+    int agility;
+    int picklocks{};
+    [[nodiscard]] bool can_pick(std::int16_t modifier, int roll) const {
+        return picklocks > 0 && roll >= 0 && roll < 100 && roll < picklocks + modifier;
+    }
+};
+
+} // namespace nextmud

@@ -210,13 +210,44 @@ southwest, up and down. A local count of reverse links supports those opposite
 pairs: 9,422 north/south, 9,402 east/west, 5,715 northeast/southwest, 5,190
 northwest/southeast and 846 up/down. The pairs alone cannot prove the labels.
 
-**Policy.** The [console](../../src/explore.cpp) shows and follows a nonzero
+**Default policy.** The [console](../../src/explore.cpp) shows and follows a nonzero
 exit only for type 0 with all four parameters zero or type 8 with only the
 map parameter in use. On the stock pack this admits 56,010 ordinary exits and
 288 map changes. It excludes 1,035 type 0 and eight type 8 exits with extra
 parameters, as well as every other type. This is a conservative offline rule,
 not proof of player permissions. A blocked direction does not reveal whether
 there is a hidden, locked or otherwise unsupported exit.
+
+**Character evidence.** Static inspection of the NT module links initial
+Intellect and Agility to `u16` race fields at offsets 32 and 40. Race and class
+records each have ten parallel `u16` ability IDs and signed 16-bit values.
+The arrays start at 50 and 72 for races, 44 and 74 for classes. Ability 37
+grants Picklocks. One stock race and five classes grant it. Ability 180 can
+modify the skill but does not grant it.
+
+**Character policy.** `--character` selects one race and class by unique,
+case-insensitive printable ASCII names. The [level-one model](../../src/character.cpp)
+uses the starting attributes with no allocation, equipment, spells or other
+bonuses. Without ability 37 the skill is zero. Otherwise take the integer part
+of `2 * (Intellect + Agility + 10) / 7`, add all signed values for 37 and 180
+on both records and floor the result at zero. This models a fresh character,
+not original creation restrictions or progression.
+
+**Door policy.** Only character sessions recognize reciprocal type 7 exits in
+opposite slots between distinct rooms. Both sides must start locked (first
+parameter 2), with parameters three and four zero. Exclude the pair if either
+room has a nonzero `u16` at `0x5FA` or `u32` at `0x600` to avoid unsupported
+spell effects. The second parameter is a signed modifier for the side in use.
+The practice start prefers the first ordinary round-trip room with a positive
+modifier on a supported door.
+
+Picking requires positive skill and a roll strictly below skill plus modifier.
+The original call supplies bounds 0 and 100. NextMUD rolls uniformly from 0
+to 99; the original endpoint convention is unverified. Success unlocks without
+opening. Both locked and unlocked doors appear closed until opened. Only open
+doors permit movement and directional inspection. Closing does not relock.
+The session stores changes by the lower room ID and its direction slot, never
+in the pack. Timed resets, other door types, keys and bashing remain unsupported.
 
 **Room views.** Help bodies 20 and 38 describe directional inspection, room
 verbosity and prompt modes. NextMUD starts in `verbose` and applies `brief`

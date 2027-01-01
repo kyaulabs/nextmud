@@ -421,6 +421,31 @@ std::optional<Record> Pack::find(DefinitionKey key) const {
     return decode_definition(key.kind, row, static_cast<std::size_t>(row.data() - bytes_.data()));
 }
 
+Record Pack::character_definition(Kind kind, std::string_view name) const {
+    if ((kind != Kind::race && kind != Kind::clas) || name.empty() || name.size() >= 30 ||
+        !std::ranges::all_of(name, [](char c) { return c >= ' ' && c <= '~'; })) {
+        throw std::invalid_argument("invalid race or class name");
+    }
+    const auto wanted = fold_ascii(std::string(name));
+    const auto index = index_of(bytes_, std::ranges::find(sections, kind, &Section::kind));
+    std::optional<Record> match;
+    for (std::size_t i = 0; i < index.count; ++i) {
+        const auto row = index.row(i);
+        auto fields = row.subspan(2); // Both records start with a u16 ID and a packed name.
+        const auto value = read_string(fields);
+        if (fold_ascii({value.begin(), value.end()}) == wanted) {
+            if (match) {
+                throw std::runtime_error("ambiguous race or class name");
+            }
+            match = decode_definition(kind, row, static_cast<std::size_t>(row.data() - bytes_.data()));
+        }
+    }
+    if (!match) {
+        throw std::runtime_error(kind == Kind::race ? "unknown race" : "unknown class");
+    }
+    return std::move(*match);
+}
+
 std::optional<Buffer> Pack::resource(std::string_view section, std::string key, std::size_t limit) const {
     const auto it = std::ranges::find(sections, section, &Section::id);
     if (it == std::end(sections) || !it->resources) {

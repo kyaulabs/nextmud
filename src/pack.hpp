@@ -18,6 +18,8 @@ public:
     explicit Pack(std::vector<std::uint8_t> bytes);
     // Restore NT offsets with zero-filled field tails; offset identifies the packed row.
     [[nodiscard]] std::optional<Record> find(DefinitionKey key) const;
+    // Exact folded name in RACE or CLAS. Reject missing or ambiguous choices.
+    [[nodiscard]] Record character_definition(Kind kind, std::string_view name) const;
     // A missing or oversized resource yields nullopt without copying its body.
     [[nodiscard]] std::optional<std::vector<std::uint8_t>> resource(
         std::string_view section, std::string key, std::size_t limit = max_file_size) const;
