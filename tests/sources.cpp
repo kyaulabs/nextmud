@@ -1,4 +1,5 @@
 #include "sources.hpp"
+#include "pack.hpp"
 #include "btrieve_fixture.hpp"
 #include "installshield_fixture.hpp"
 #include "zip_fixture.hpp"
@@ -60,10 +61,11 @@ std::vector<Member> fixture() {
     return members;
 }
 
-int run(const fs::path& source, const char* mode = "--check-archives", const char* option = "--import") {
+int run(const fs::path& source, const char* mode = "--check-archives", const char* option = "--import",
+        const char* output = nullptr) {
     const auto child = fork();
     if (child == 0) {
-        execl(NEXTMUD_EXE, "nextmud", option, source.c_str(), mode, nullptr);
+        execl(NEXTMUD_EXE, "nextmud", option, source.c_str(), mode, output, nullptr);
         _exit(127);
     }
     int status = 0;
@@ -158,6 +160,57 @@ void checks_records(const fs::path& root) {
     }
 }
 
+Bytes load(const fs::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    file.exceptions(std::ios::badbit | std::ios::failbit);
+    Bytes bytes(fs::file_size(path));
+    file.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    return bytes;
+}
+
+void verifies_pack(const fs::path& root) {
+    const auto path = root / "only.pack";
+    auto bytes = encode_pack(nextmud::read_world(test_data::world_files()));
+    save(path, bytes);
+    const auto before = fs::last_write_time(path);
+    if (run(path, "--verify", "--pack") != 0 || before != fs::last_write_time(path)) {
+        throw std::runtime_error("expected read-only standalone verification");
+    }
+    const auto link = root / "linked.pack";
+    fs::create_symlink(path.filename(), link);
+    if (run(link, "--verify", "--pack") != 1 || run(path, "--verify") != 2) {
+        throw std::runtime_error("expected rejection of pack symlink and invalid option pair");
+    }
+    bytes.back() ^= 1u;
+    save(path, bytes);
+    if (run(path, "--verify", "--pack") != 1) {
+        throw std::runtime_error("corrupt pack passed verification");
+    }
+}
+
+void failed_publication(const fs::path& root) {
+    const auto dir = root / "publish";
+    fs::create_directory(dir);
+    const auto path = dir / "world.pack";
+    const auto original = encode_pack(nextmud::read_world(test_data::world_files()));
+    save(path, original);
+    const auto before = fs::last_write_time(path);
+    auto corrupt = original;
+    corrupt[32] ^= 1u;
+    try {
+        static_cast<void>(nextmud::publish_pack(path, corrupt));
+        throw std::logic_error("published a damaged temporary pack");
+    } catch (const std::runtime_error& error) {
+        if (std::string_view(error.what()).find("identity") == std::string_view::npos) {
+            throw;
+        }
+    }
+    if (load(path) != original || fs::last_write_time(path) != before ||
+        std::distance(fs::directory_iterator(dir), fs::directory_iterator{}) != 1) {
+        throw std::runtime_error("failed publication changed output or left a temporary file");
+    }
+}
+
 void checks_world(const fs::path& root) {
     const auto dir = root / "world";
     fs::create_directory(dir);
@@ -178,6 +231,30 @@ void checks_world(const fs::path& root) {
     if (run(dir, "--check-world") != 0 || run(outer, "--check-world") != 0) {
         throw std::runtime_error("expected both world sources to pass");
     }
+    const auto path = root / "world.pack";
+    if (run(outer, "--output", "--import", path.c_str()) != 0 || run(path, "--verify", "--pack") != 0) {
+        throw std::runtime_error("expected a verified pack from ZIP input");
+    }
+    const auto original = load(path);
+    const auto link = root / "output-link";
+    fs::create_symlink(path.filename(), link);
+    const auto alias = root / "parent-link";
+    fs::create_directory_symlink(".", alias);
+    const auto source = load(outer);
+    if (run(outer, "--output", "--import", link.c_str()) != 1 || !fs::is_symlink(link) ||
+        run(outer, "--output", "--import", (alias / "other.pack").c_str()) != 1 ||
+        run(outer, "--output", "--import", outer.c_str()) != 1 || load(outer) != source ||
+        run(outer, "--output") != 2 || run(outer, "--check-world", "--import", path.c_str()) != 2) {
+        throw std::runtime_error("unsafe pack output or invalid arguments accepted");
+    }
+    const auto snapshot = root / "previous.pack";
+    fs::create_hard_link(path, snapshot);
+    std::ranges::reverse(members);
+    save(dir / "WCCMMUD.Z", test_data::installshield(members));
+    if (run(dir, "--output", "--import", path.c_str()) != 0 || load(path) != original ||
+        fs::equivalent(path, snapshot) || fs::status(path).permissions() != fs::perms::owner_read) {
+        throw std::runtime_error("expected byte-identical read-only pack on a new inode");
+    }
     for (auto& member : members) {
         if (member.name == "WCCUPDA2.DAT") {
             member.content[test_data::update_at(1) + 8 + 4] = 1;
@@ -186,6 +263,9 @@ void checks_world(const fs::path& root) {
     save(dir / "WCCMMUD.Z", test_data::installshield(members));
     if (run(dir, "--check-world") != 1 || run(dir, "--check-records") != 0) {
         throw std::runtime_error("only the world check should reject changed update images");
+    }
+    if (run(dir, "--output", "--import", path.c_str()) != 1 || load(path) != original) {
+        throw std::runtime_error("a corrupt source must leave the previous pack intact");
     }
 }
 
@@ -229,6 +309,8 @@ int main() {
         TempDirectory root;
         reads_outer_zip(root.path);
         checks_records(root.path);
+        verifies_pack(root.path);
+        failed_publication(root.path);
         checks_world(root.path);
         unsafe_sources(root.path);
         resource_profile(root.path);

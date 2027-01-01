@@ -20,20 +20,21 @@ constexpr auto kinds = std::size(databases) - 1;
 }
 
 std::string fold(Bytes bytes) {
-    std::string key;
-    for (auto byte : bytes) {
-        if (byte == 0) {
-            break;
-        }
-        if (byte >= 'a' && byte <= 'z') {
-            byte -= 'a' - 'A';
-        }
-        key.push_back(static_cast<char>(byte));
-    }
-    return key;
+    return fold_ascii({bytes.begin(), std::ranges::find(bytes, 0)});
 }
 
-DefinitionKey key_of(Kind kind, Bytes image) {
+} // namespace
+
+std::string fold_ascii(std::string value) {
+    for (auto& c : value) {
+        if (c >= 'a' && c <= 'z') {
+            c = static_cast<char>(c - 'a' + 'A');
+        }
+    }
+    return value;
+}
+
+DefinitionKey definition_key(Kind kind, Bytes image) {
     switch (kind) {
     case Kind::race:
     case Kind::clas:
@@ -44,11 +45,13 @@ DefinitionKey key_of(Kind kind, Bytes image) {
     case Kind::text:
         return {kind, u32(image, 16), u16(image, 0)};
     case Kind::action:
-        return {kind, 0, 0, fold(image.first(30))};
+        return {kind, 0, 0, fold(archive::slice(image, 0, 30))};
     default:
         return {kind, u32(image, 0)};
     }
 }
+
+namespace {
 
 // Keep the NT offsets for reference checks, but discard non-content tails only
 // after comparing the full raw image. The Btrieve reader checked each terminator.
@@ -88,7 +91,7 @@ void resolve_definitions(SourceFiles& files, World& world) {
     for (std::size_t i = 0; i < kinds; ++i) {
         const auto kind = static_cast<Kind>(i + 1);
         for (auto& record : take_records(files, databases[i])) {
-            const auto key = key_of(kind, record.image);
+            const auto key = definition_key(kind, record.image);
             if (!pending.try_emplace(key, std::move(record)).second) {
                 fail(databases[i], record, "duplicate definition key");
             }
@@ -108,7 +111,7 @@ void resolve_definitions(SourceFiles& files, World& world) {
             fail(databases[kinds], *update, "nonzero reserved update bytes");
         }
         const auto payload = image.subspan(8);
-        const auto key = key_of(static_cast<Kind>(type), payload);
+        const auto key = definition_key(static_cast<Kind>(type), payload);
         auto target = pending.extract(key);
         if (target.empty()) {
             fail(databases[kinds], *update, world.definitions.contains(key) ?
@@ -195,12 +198,27 @@ SourceFiles messages(const SourceFiles& files, const std::string& name) {
     return result;
 }
 
-void check_room(World& world, const DefinitionKey& key, const Record& record) {
+} // namespace
+
+void ReferenceChecker::check(const DefinitionKey& key, const Record& record) const {
     const Bytes image = record.image;
-    const auto& layout = databases[static_cast<unsigned>(Kind::room) - 1];
+    if (key.kind == Kind::text) {
+        if (key.second && !contains({Kind::text, key.first, key.second - 1})) {
+            throw std::runtime_error("missing text part " + std::to_string(key.second - 1) +
+                                     " for " + std::to_string(key.first));
+        }
+        const auto target = u32(image, 20);
+        if (target && !contains({Kind::text, target})) {
+            report.unresolved_links.push_back({key.first, key.second, target});
+        }
+        return;
+    }
+    if (key.kind != Kind::room) {
+        return;
+    }
     const auto filename = fold(image.subspan(811, 13));
-    if (!filename.empty() && !world.maps.contains(filename)) {
-        ++world.missing_maps;
+    if (!filename.empty() && !has_map(filename)) {
+        ++report.missing_maps;
     }
     for (std::size_t i = 0; i < 10; ++i) {
         const auto destination = u32(image, 0x338 + 4 * i);
@@ -209,11 +227,11 @@ void check_room(World& world, const DefinitionKey& key, const Record& record) {
         }
         const auto type = u16(image, 0x360 + 2 * i);
         const auto map = type == 8 ? u32(image, 0x374 + 4 * i) : key.first;
-        if (!world.definitions.contains({Kind::room, map, destination})) {
-            fail(layout, record, "broken exit " + std::to_string(i) + " to map " +
-                 std::to_string(map) + ", room " + std::to_string(destination));
+        if (!contains({Kind::room, map, destination})) {
+            throw std::runtime_error("broken exit " + std::to_string(i) + " to map " +
+                                     std::to_string(map) + ", room " + std::to_string(destination));
         }
-        ++world.exits;
+        ++report.exits;
     }
     struct Reference {
         Kind kind;
@@ -229,26 +247,13 @@ void check_room(World& world, const DefinitionKey& key, const Record& record) {
         for (std::size_t i = 0; i < field.count; ++i) {
             const auto offset = field.offset + 4 * i;
             const auto id = u32(image, offset);
-            if (id && !world.definitions.contains({field.kind, id})) {
-                fail(layout, record, "unresolved reference at field " + std::to_string(offset) +
-                     " to ID " + std::to_string(id));
+            if (id && !contains({field.kind, id})) {
+                throw std::runtime_error("unresolved reference at field " + std::to_string(offset) +
+                                         " to ID " + std::to_string(id));
             }
         }
     }
 }
-
-void check_text(World& world, const DefinitionKey& key, const Record& record) {
-    if (key.second && !world.definitions.contains({Kind::text, key.first, key.second - 1})) {
-        fail(databases[static_cast<unsigned>(Kind::text) - 1], record,
-             "missing text part " + std::to_string(key.second - 1) + " for " + std::to_string(key.first));
-    }
-    const auto target = u32(record.image, 20);
-    if (target && !world.definitions.contains({Kind::text, target})) {
-        world.unresolved_links.push_back({key.first, key.second, target});
-    }
-}
-
-} // namespace
 
 World read_world(SourceFiles files) {
     World world;
@@ -275,11 +280,14 @@ World read_world(SourceFiles files) {
             ++entry;
         }
     }
+    const ReferenceChecker checker{world.references,
+        [&](const auto& key) { return world.definitions.contains(key); },
+        [&](const auto& name) { return world.maps.contains(name); }};
     for (const auto& [key, record] : world.definitions) {
-        if (key.kind == Kind::room) {
-            check_room(world, key, record);
-        } else if (key.kind == Kind::text) {
-            check_text(world, key, record);
+        try {
+            checker.check(key, record);
+        } catch (const std::runtime_error& error) {
+            fail(databases[static_cast<unsigned>(key.kind) - 1], record, error.what());
         }
     }
     return world;
