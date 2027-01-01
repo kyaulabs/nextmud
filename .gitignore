@@ -2,6 +2,9 @@
 local/
 /content/*.pack
 
+# Out-of-source CMake builds
+/build/
+
 # Local environment overrides; keep example files tracked.
 .env
 .env.*

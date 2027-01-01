@@ -86,9 +86,21 @@ actionlint and markdownlint-cli2 for linting. Run `actionlint` at the project
 root to check all workflows. Use the workflow's pinned versions for parity.
 Dependabot checks GitHub Actions weekly; review updates before merging.
 
-The [development plan](planning/execution-order.md#how-to-verify-progress)
-describes the CMake, Ninja and CTest workflow for Phase 1. Before adding build
-jobs, review triggers, action versions, runner trust, permissions and secrets.
+## Native tests
+
+Use a C++20 compiler, CMake 3.20 or newer with CTest, and Ninja on Linux x86-64.
+Run the same checks as the policy workflow from the repository root:
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure --no-tests=error
+```
+
+This builds the `nextmud_import` library and `archive_tests`, not a server.
+The tests use only synthetic data. They check archive metadata, not decompression
+or database decoding. See the [development plan](planning/execution-order.md#phase-1-world-pack-import-and-verification)
+for the remaining importer work.
 
 ## Optional Discord notifications
 

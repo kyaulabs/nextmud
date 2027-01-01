@@ -5,10 +5,10 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 1, step 1.** The [Phase 0 specification](compatibility.md) covers
+**Phase 1, step 2 is in progress.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
-No engine, CLI or load test exists yet. Commands below are proposed interfaces.
+The native tests run now. The CLI, engine and load test are still planned.
 
 | Phase | Deliverable | Estimated effort |
 | --- | --- | ---: |
@@ -42,15 +42,14 @@ A milestone can deliver part of a phase without claiming the whole phase is comp
 Use synthetic data in public tests. Keep authorized installation media, private
 transcripts, accounts and generated game content out of the repository.
 
-For implementation, add one failing behavior test at a time, make it pass, then
-refactor. Starting in Phase 1, use CMake's `Ninja` generator for local and CI
-builds and run tests with CTest. Later phases extend the suite through the same
-public inputs players and operators use.
+Add one failing behavior test at a time, make it pass, then refactor. Use CMake's
+`Ninja` generator for local and CI builds and run tests with CTest. Later phases
+extend the suite through the same public inputs players and operators use.
 
 ```sh
 cmake -S . -B build -G Ninja
 cmake --build build
-ctest --test-dir build --output-on-failure
+ctest --test-dir build --output-on-failure --no-tests=error
 ```
 
 ## Phase 0: Research and specification
@@ -82,11 +81,14 @@ for the first synthetic archive test.
 
 ## Phase 1: World pack import and verification
 
-1. Add the native build and test target. Start with a small synthetic archive
-   containing a populated database and a same-named empty template.
-2. Accept an extracted directory or ZIP only through `--import`. Support DEFLATE,
-   InstallShield `.Z`, PKWARE DCL and nested resource archives. Bound input
-   sizes, decompression and offsets. Never execute installer code.
+1. **Complete.** The [native test](../../tests/installshield.cpp) indexes a
+   synthetic `.Z` with a populated database and a same-named empty template
+   in both entry orders. The [indexer](../../src/installshield.cpp) also found
+   all 90 distinct paths in the 1.11p-WG3NT `.Z` during a local read-only check.
+2. **In progress.** InstallShield metadata and stream ranges are checked. Next,
+   accept an extracted directory or ZIP only through `--import`. Add DEFLATE,
+   PKWARE DCL and nested resource archives. Bound input sizes, decompression
+   and offsets. Never execute installer code.
 3. Read the required Btrieve 5.x and 6.x page layouts, select the active control
    record and follow variable-length records. Decode Worldgroup fields explicitly.
 4. Decode world definitions, messages, ANSI and supplementary descriptions.
