@@ -34,6 +34,10 @@ combat comparisons. Permission delays and Phase 8 are outside those ranges.
 Complete each phase's acceptance checks and review the result before relying on
 it in the next phase. Record the version, evidence, failures and remaining gaps.
 Keep classic behavior as the baseline; record intentional differences separately.
+[Release each verified milestone](../releasing.md) automatically, starting with
+`v0.1.0` for the compatibility baseline and brand pack. A milestone can deliver
+part of a phase without claiming the whole phase is complete.
+
 Use synthetic data in public tests. Keep authorized installation media, private
 transcripts, accounts and generated game content out of the repository.
 

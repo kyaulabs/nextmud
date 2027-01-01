@@ -1,8 +1,13 @@
 # Releasing NextMUD
 
-Work branches merge into `develop`. Promote a reviewed `release/X.Y.Z` branch
+Release each verified milestone automatically, starting with `v0.1.0` for the
+compatibility baseline and brand pack. The maintainer agent runs this process
+with the configured Git and GitHub identities. CI validates each head; it never
+needs the maintainer's signing key. Stop on failed checks or missing permissions.
+
+Merge finished work into `develop`, promote a reviewed `release/X.Y.Z` branch
 to `main`, publish from that merge and back-merge `main` into `develop`.
-The repository policy workflow validates changes; it does not publish releases.
+Never publish an intermediate commit just because it reached `develop`.
 
 ## Choose the version
 
@@ -13,10 +18,11 @@ Inspect the commits and behavior since the last published `vX.Y.Z` tag. Follow
 * **Minor:** backwards-compatible functionality (`feat`).
 * **Patch:** backwards-compatible fixes, including `fix` and `patch`.
 
-Assess reverts and performance changes by their effect. Documentation and
-maintenance alone need not trigger a release. For a first release or a project
-still in `0.x`, agree on the compatibility policy before choosing the version.
-Use `git cliff --bumped-version` as a suggestion, not a publishing command.
+During `0.x`, bump the minor version for new functionality or incompatible
+changes and reset the patch number. Use a patch for compatible fixes and
+maintenance-only milestones. Document migration steps for incompatible changes.
+Reserve `1.0.0` for a declared stable public contract. Assess reverts and
+performance changes by their effect, not their commit prefix.
 
 ## Prepare
 
@@ -31,9 +37,11 @@ git switch -c "release/$version" origin/develop
 git cliff --tag "v$version" --output CHANGELOG.md
 ```
 
-`--tag` labels the upcoming entry without creating a Git tag. Without `--tag`,
-`git cliff --output CHANGELOG.md` groups pending changes under `[unreleased]`.
-Use `--github-repo kyaulabs/nextmud` if git-cliff cannot detect the upstream.
+`--tag` labels the upcoming entry without creating a Git tag. Use
+`--github-repo kyaulabs/nextmud` if git-cliff cannot detect the upstream.
+If git-cliff cannot open a SHA-256 repository, supply its `--from-context`
+input from `git log --no-merges` with the original commit IDs, timestamps and
+Conventional Commit groups from `cliff.toml`. Do not rewrite the repository.
 Check links, previous releases, breaking changes and migration instructions.
 Update project version files and stage them explicitly with the changelog.
 
@@ -54,29 +62,38 @@ git push -u origin HEAD
    reviewed head with a merge commit. Do not squash, retag or publish the
    unmerged branch.
 3. Verify the merged PR's commit SHA and the checks for that exact `main`
-   commit. If a project has release automation, monitor it instead of creating
-   a second tag or release.
-4. For a manual release, copy the [release template](../.github/RELEASE_TEMPLATE.md)
-   into a local notes file. Replace every placeholder. Include the new changelog
-   section, upgrade notes and actual verification results. Check intended assets
-   and checksums; do not attach credentials or private build outputs.
+   commit. Check for an existing tag, draft or release before publishing.
+4. Fill the [release template](../.github/RELEASE_TEMPLATE.md) outside the checkout.
+   Use the version without `v` for `{{VERSION}}`, the exact `main` workflow URL
+   for `{{CHECKS}}` and the comparison or first release commit for `{{CHANGES_URL}}`.
+   Include only this milestone's changes, limitations and actual validation.
+   Reject unresolved placeholders.
 
-Use the merged PR number and the reviewed notes file below. Verify the PR is
-merged into `main` and the resulting commit is the one you tested before tagging.
+Use the merged PR number below. Verify the PR merged into `main`, check its
+exact commit and review the tracked paths before tagging. Set `out` to a fresh
+private temporary directory containing the rendered `release-notes.md`. Build
+from the tag, never from the working directory. Publish only source and checksums.
 
 ```sh
 pr=123
 sha=$(gh pr view "$pr" --json mergeCommit --jq '.mergeCommit.oid')
 git fetch origin main
-git show --no-patch "$sha"
+test "$sha" = "$(git rev-parse origin/main)"
 git tag -s "v$version" "$sha" -m "Release v$version"
+git verify-tag "v$version"
 git push origin "refs/tags/v$version"
-gh release create "v$version" --verify-tag --title "v$version" --notes-file release-notes.md
+archive="nextmud-$version.tar.gz"
+git archive --format=tar.gz --prefix="nextmud-$version/" -o "$out/$archive" "v$version"
+(cd "$out" && sha256sum "$archive" > SHA256SUMS && sha256sum --check SHA256SUMS)
+gh release create "v$version" --verify-tag --draft --title "NextMUD v$version" \
+  --notes-file "$out/release-notes.md" "$out/$archive" "$out/SHA256SUMS"
 ```
 
-Verify the published tag, notes, download links and any checksums. If publication
-fails after tagging, verify the existing tag and retry only the missing step.
-Never move an existing published tag.
+Download the draft assets to a new directory. Check the filenames, archive
+contents and checksum against the local build. Publish the verified draft with
+`gh release edit "v$version" --draft=false --latest`. Verify the published tag,
+notes, links and checksums. On failure, verify the existing tag and resume at
+the missing step. Never move a published tag.
 
 ## Back-merge
 
