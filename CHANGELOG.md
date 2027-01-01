@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.13.0) [0.13.0](https://github.com/kyaulabs/nextmud/compare/v0.12.1...v0.13.0) - (2027-01-01)
+
+### 🚀 Features
+
+- [Console] Carry items and unlock paired doors with keys ([15b4805](https://github.com/kyaulabs/nextmud/commit/15b48050f6604f968e5df7f72b73805133fa0c46484897ce567b9cd6d494d8d7))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.12.1) [0.12.1](https://github.com/kyaulabs/nextmud/compare/v0.12.0...v0.12.1) - (2027-01-01)
 
 ### 🐛 Bug Fixes

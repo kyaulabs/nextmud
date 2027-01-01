@@ -210,9 +210,20 @@ that gives a picking bonus. If none qualifies, the default start applies.
 * `stats` or `status` (`st`, `sta`, `stat`, `statu`) shows race, class, level,
   Intellect, Willpower, Agility, Charm, Perception and Picklocks.
   **`s` always means south.**
-* `open <direction>` (`op`) reports a lock or opens an unlocked door. Try
-  `picklock <direction>` (`pi`, `pic`, `pick`, etc.) to unlock it. A zero
-  skill cannot succeed. A successful pick leaves the door closed.
+* `inventory` (`i` or `inve` and longer prefixes) shows your items, keys and
+  carried weight against capacity. `keys` (`ke`) lists just your keys.
+* `get <item>` (`g`) takes one visible, portable item. `drop <item>` (`dro`)
+  leaves it in your current room. Use its full name or an unambiguous prefix.
+  Fixed objects, hidden items and globally limited items cannot be taken.
+  Your inventory and changes to room contents last only until you quit.
+* `open <direction>` (`op`) reports a lock or opens an unlocked door. Use
+  `picklock <direction>` (`pi`, `pic`, `pick`, etc.) for ordinary locks.
+  A zero skill cannot succeed.
+* `use <key> <direction>` (`us`) requires a matching key in your inventory.
+  For example, `use iron key w` unlocks a supported west door but leaves it
+  closed. Follow with `open w`, then `w`. A finite key loses one charge on
+  success and disappears after its last charge. The stock pack has no loose
+  keys to pick up; the console never supplies one for practice.
 * Walk through an open door as usual. `close <direction>` (`cl`) closes it
   without relocking it. Both sides share state until you quit. Use `look` to refresh.
 * `search <direction>` (`sea`) uses Perception to find a hidden exit. `se`
@@ -234,10 +245,10 @@ Discoveries last until you quit.
 
 Only [simple paired doors and passages](planning/compatibility.md#local-exploration)
 are supported. Other restricted routes stay hidden. Bare `search` (items),
-keys, gates, traps, equipment and character saves are not enabled.
+gates, traps, equipment and character saves are not enabled.
 
 On a color terminal, room titles use bright cyan, descriptions light gray,
-exits green and blocked movement bright red. The terminal palette determines
+items cyan, exits green and blocked movement bright red. The terminal palette determines
 the shades. Set `NO_COLOR=1` to disable ANSI colors. Redirected output is plain
 UTF-8. Keep transcripts private.
 
