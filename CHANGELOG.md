@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.10.0) [0.10.0](https://github.com/kyaulabs/nextmud/compare/v0.9.2...v0.10.0) - (2027-01-01)
+
+### 🚀 Features
+
+- [Console] Derive character skills and operate paired doors ([80ededa](https://github.com/kyaulabs/nextmud/commit/80ededa2e447e104ad686319421b5499122f89e7cfaf9cd49a6f063670ba9c07))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.9.2) [0.9.2](https://github.com/kyaulabs/nextmud/compare/v0.9.1...v0.9.2) - (2027-01-01)
 
 ### 🐛 Bug Fixes
