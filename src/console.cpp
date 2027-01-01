@@ -130,6 +130,11 @@ std::string render(const Reply& reply, bool color) {
         line("\x1b[0;32m", exits);
         return out;
     }
+    case Event::stats:
+        for (const auto& stat : reply.lines) {
+            out += display(stat, false);
+        }
+        return out;
     case Event::brief: return "Brief mode enabled.\n";
     case Event::verbose: return "Verbose mode enabled.\n";
     case Event::help:
@@ -165,6 +170,14 @@ std::string render(const Reply& reply, bool color) {
     }
     case Event::resource:
         return display(std::string(reply.body.begin(), reply.body.end()), color);
+    case Event::locked: return "The door is locked.\n";
+    case Event::unlocked: return "You unlock the door.\n";
+    case Event::opened: return "You open the door.\n";
+    case Event::closed: return "You close the door.\n";
+    case Event::pick_failed: return "You fail to pick the lock.\n";
+    case Event::closed_door:
+        line("\x1b[1;31m", "The door is closed.");
+        return out;
     case Event::blocked:
         line("\x1b[1;31m", "You cannot go that way.");
         return out;

@@ -63,7 +63,7 @@ std::vector<Member> fixture() {
 }
 
 int run(const fs::path& source, const char* mode = "--check-archives", const char* option = "--import",
-        const char* output = nullptr) {
+        const char* output = nullptr, const char* race = nullptr, const char* profession = nullptr) {
     const auto child = fork();
     if (child == 0) {
         const int empty = open("/dev/null", O_RDONLY);
@@ -73,7 +73,7 @@ int run(const fs::path& source, const char* mode = "--check-archives", const cha
         if (empty != STDIN_FILENO) {
             close(empty);
         }
-        execl(NEXTMUD_EXE, "nextmud", option, source.c_str(), mode, output, nullptr);
+        execl(NEXTMUD_EXE, "nextmud", option, source.c_str(), mode, output, race, profession, nullptr);
         _exit(127);
     }
     int status = 0;
@@ -187,6 +187,13 @@ void verifies_pack(const fs::path& root) {
     if (run(path, "--console", "--pack") != 0 || before != fs::last_write_time(path) ||
         run(path, "--console") != 2) {
         throw std::runtime_error("expected local console using only the verified pack");
+    }
+    if (run(path, "--console", "--pack", "--character", "a", "A") != 0 ||
+        run(path, "--console", "--pack", "--character", "a", "missing") != 1 ||
+        run(path, "--console", "--pack", "--character", "A") != 2 ||
+        run(path, "--verify", "--pack", "--character", "A", "A") != 2 ||
+        before != fs::last_write_time(path)) {
+        throw std::runtime_error("character console needs a matching pack race and class");
     }
     const auto link = root / "linked.pack";
     fs::create_symlink(path.filename(), link);

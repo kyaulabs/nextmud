@@ -1,21 +1,29 @@
 #pragma once
 
-#include "pack.hpp"
+#include "character.hpp"
 #include "room.hpp"
+
+#include <map>
+#include <optional>
+#include <utility>
 
 namespace nextmud {
 
-enum class Event { room, exits, brief, verbose, blocked, help, topics, resource, unavailable, quit, unknown };
+enum class Event {
+    room, exits, brief, verbose, stats, blocked, locked, closed_door, pick_failed, unlocked, opened, closed,
+    help, topics, resource, unavailable, quit, unknown
+};
 
 struct Reply {
     Event event;
     std::string name{};
     std::vector<std::string> lines{};
-    std::vector<std::string_view> exits{};
+    std::vector<std::string> exits{};
     std::vector<std::uint8_t> body{};
 };
 
 inline constexpr std::size_t max_command = 256;
+using DoorKey = std::pair<RoomId, std::size_t>; // Lower room ID and its direction slot.
 
 // One transient session. The verified pack must outlive the session.
 class Explorer {
@@ -24,13 +32,22 @@ public:
     Explorer(Pack&&) = delete;
     Explorer(const Pack& pack, RoomId start);
     Explorer(Pack&&, RoomId) = delete;
+    Explorer(const Pack& pack, CharacterChoice choice);
+    Explorer(Pack&&, CharacterChoice) = delete;
     [[nodiscard]] RoomId location() const { return location_; }
     [[nodiscard]] Reply command(std::string_view input);
 private:
+    enum class View { full, brief, exits };
+    enum class Door { locked, closed, open };
+    [[nodiscard]] Reply describe(archive::Bytes room, View view = View::full) const;
+    [[nodiscard]] Door state(DoorKey key) const;
+    [[nodiscard]] Reply operate(DoorKey key, std::string_view verb, std::int16_t modifier);
     const Pack& pack_;
     RoomId location_;
     Record room_;
     bool brief_{};
+    std::optional<Character> character_;
+    std::map<DoorKey, Door> doors_;
 };
 
 } // namespace nextmud
