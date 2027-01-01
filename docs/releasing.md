@@ -21,8 +21,11 @@ Inspect the commits and behavior since the last published `vX.Y.Z` tag. Follow
 During `0.x`, bump the minor version for new functionality or incompatible
 changes and reset the patch number. Use a patch for compatible fixes and
 maintenance-only milestones. Document migration steps for incompatible changes.
-Reserve `1.0.0` for a declared stable public contract. Assess reverts and
-performance changes by their effect, not their commit prefix.
+Keep the signed `v0.Y.Z` tags and mark every `0.x` milestone as a **GitHub
+pre-release**, never Latest. Reserve `v1.0.0` for the completed project and its
+stable public contract. No intermediate milestone or breaking change triggers
+`1.0.0` automatically. Assess reverts and performance changes by their effect,
+not their commit prefix.
 
 ## Prepare
 
@@ -87,15 +90,23 @@ git push origin "refs/tags/v$version"
 archive="nextmud-$version.tar.gz"
 git archive --format=tar.gz --prefix="nextmud-$version/" -o "$out/$archive" "v$version"
 (cd "$out" && sha256sum "$archive" > SHA256SUMS && sha256sum --check SHA256SUMS)
-gh release create "v$version" --verify-tag --draft --title "NextMUD v$version" \
+gh release create "v$version" --verify-tag --draft --prerelease --title "NextMUD v$version" \
   --notes-file "$out/release-notes.md" "$out/$archive" "$out/SHA256SUMS"
 ```
 
 Download the draft assets to a new directory. Check the filenames, archive
-contents and checksum against the local build. Publish the verified draft with
-`gh release edit "v$version" --draft=false --latest`. Verify the published tag,
-notes, links and checksums. On failure, verify the existing tag and resume at
-the missing step. Never move a published tag.
+contents and checksum against the local build. Publish a verified `0.x` draft with:
+
+```sh
+gh release edit "v$version" --draft=false --prerelease --latest=false
+gh release list --json tagName,isDraft,isPrerelease,isLatest
+```
+
+Check that the tag is published, marked as a pre-release and not Latest. Only
+for the finished `v1.0.0` and subsequent stable releases, publish with
+`--draft=false --prerelease=false --latest`. Verify the tag, notes, links and
+checksums. On failure, verify the existing tag and resume at the missing step.
+Never move a published tag.
 
 ## Back-merge
 

@@ -1,22 +1,23 @@
 # NextMUD compatibility specification
 
 [Phase 0](execution-order.md#phase-0-research-and-specification) targets **MajorMUD
-1.11p-WG3NT** on **Linux x86-64**. This first pass covers the archive, database
-records and update inputs. It does not establish the result of running the old
-server. No installer, DLL or game executable ran.
+1.11p-WG3NT** on **Linux x86-64**. This is an offline import contract, not a
+claim of runtime compatibility. No installer, DLL or game executable ran.
 
 **Observed** means measured on the [installation media](feasibility.md#installation-media).
-**Inferred** means the records support an interpretation but do not prove the
-runtime behavior. **Policy** describes what NextMUD should do. Use synthetic
-inputs in Git and CI. Keep the originals, extracts, private comparisons and
+**Documented** means described by the bundled help, not tested in play.
+**Inferred** means the data supports an interpretation but does not prove it.
+**Unknown** needs more evidence. **Policy** describes what NextMUD should do.
+Use synthetic inputs in Git and CI. Keep the originals, extracts, private comparisons and
 converted packs local. Permission to inspect is not permission to redistribute.
 
 ## Selecting the source
 
 **Observed.** Exactly one entry in the outer ZIP matches `WCCMMUD.Z`. It uses
 DEFLATE. The inner InstallShield archive has 90 entries in three directories
-but only 75 distinct basenames. All ten populated definition files and the update file are at its
-root. `gcvirdat/` has same-named templates for all ten definition files.
+but only 75 distinct basenames. All ten populated definition files and the
+update file are at its root. `gcvirdat/` has same-named templates for all ten
+definition files. `WCCTEXT2.NU1` matched `WCCTEXT2.VIR` byte for byte.
 
 For this archive revision, offsets are zero-based and integers little-endian:
 
@@ -29,16 +30,29 @@ For this archive revision, offsets are zero-based and integers little-endian:
 | File entry | Directory index `u16` at 1; unpacked size, packed size and data offset `u32` at 3, 7 and 11; entry length `u16` at 23; name length `u8` at 29; name at 30 |
 
 Directory entries occupied 11 bytes plus the name, file entries 43 plus the
-name. The 11 selected streams decoded as [PKWARE DCL](https://github.com/madler/zlib/blob/develop/contrib/blast/blast.c)
+name. The 11 database streams decoded as [PKWARE DCL](https://github.com/madler/zlib/blob/develop/contrib/blast/blast.c)
 with uncoded literals and a 4 KiB dictionary. Each reached its end marker and
 matched its declared unpacked size.
 
-**Policy.** Accept the ZIP or an extracted tree with the same relative paths.
-Check bounds and cumulative expansion limits before reading or allocating.
-Reject path traversal, symlinks, overlapping ranges and ambiguous names after
-ASCII case folding. Never flatten directories or choose by size alone. Do not
-execute or install anything. Exclude DOS, edited realms, live account files,
-MajorMUD Plus and unverified supplementary overrides from this first profile.
+**Policy.** Accept the outer ZIP or its extracted directory. In both cases
+select only the root `WCCMMUD.Z`, not a recursive match. Inside it, require the
+11 root streams below and the [eight resource streams](#resources). Ignore
+`gcvirdat/`, `wgsdfcvt/` and unrelated files as content sources. Do not use
+`WCCTEXT2.NU1` as a second input or a fallback. Exclude DOS, edited realms,
+live accounts and MajorMUD Plus.
+
+Validate names and ranges before selection. Fold only ASCII `a`–`z` to `A`–`Z`,
+component by component. Reject absolute paths, traversal, symlinks, overlapping
+ranges and duplicate folded paths. Never flatten directories, choose by size,
+execute installer code or extract files to disk. Accept stored or DEFLATE ZIP
+entries, check declared lengths and CRCs, and reject encryption and ZIP64.
+
+Bound each input file at 128 MiB, each archive at 1,024 entries and cumulative
+expansion at 256 MiB, including intermediate streams. Check both declared sizes
+and actual output. Stop nesting after the resource ZIPs. These are policy limits:
+the measured path through `WCCMMUD.Z` (15,030,432 bytes), the 19 selected DCL
+outputs (149,331,384 bytes) and nested members (25,191 bytes) totals 164,387,007
+bytes. Charge the directory input for `WCCMMUD.Z` too.
 
 ## Finding records
 
@@ -82,12 +96,49 @@ provided the page interpretation. Reproduce the count as follows:
    `page_size / 4` pages. Each active PAT has an 8-byte header and 4-byte
    entries: high page byte, type, low byte, middle byte. Logical pages start at
    1 and continue across pairs. Check the mapped page's identity, type, range
-   and uniqueness. Only `D` pages contain record slots. The room file has
-   13,360 active `D` pages, **six fewer** than a physical flag scan suggests.
+   and uniqueness. On `D` and `V` pages, byte 1 is the type; bytes 0, 2 and 3
+   give the logical page in high, low, middle order. Only `D` pages contain
+   record slots. The room file has 13,360 active `D` pages, **six fewer** than
+   a physical flag scan suggests.
 5. Starting at page byte 6, visit every complete stride. On v6, skip a zero
    two-byte usage prefix and continue to the next slot. Otherwise strip the
    prefix before decoding. Do not stop at the first hole or silently discard
    excess records after reaching the expected count.
+
+## Fixed fields
+
+**Inferred.** The `wgsdfcvt/*.CVT` field lists describe packed layouts, not
+NT offsets. For example, summing the room fields gives 1,528 bytes. Aligning
+`SHORT` to 2, `LONG` to 4 and byte arrays to 1, then rounding the record up to
+its largest alignment, gives 1,544. This [Worldgroup layout rule](https://github.com/jnfisher/silvermere/blob/main/crates/silvermere-types/src/records/layout.rs)
+matched all ten fixed lengths. Use the measured offsets, not the host ABI.
+
+The table identifies each definition's pack section and fixed character fields.
+`offset:width × count` means consecutive, **separately bounded** fields. All
+numbers here are decimal. Numeric keys start at byte 0 unless noted above.
+
+| Type | Section | Conversion map | Character fields |
+| ---: | --- | --- | --- |
+| 1 | `RACE` | `WCCRACE.CVT` | 2:30, 92:6 |
+| 2 | `CLAS` | `WCCCLASS.CVT` | 2:30, 94:6 |
+| 3 | `ROOM` | `WCCMP001.CVT` | 261:53, 314:71 × 7, 811:13, 1092:30 |
+| 4 | `SHOP` | `WCCSHOPS.CVT` | 4:40, 44:53 × 3 |
+| 5 | `ITEM` | `WCCITEMS.CVT` | 173:30, 203:61 × 9 |
+| 6 | `SPEL` | `WCCSPELS.CVT` | 2:30, 32:51 × 2, 140:21, 250:6 |
+| 7 | `MONS` | `WCCKNMSR.CVT` | 54:30, 468:71 × 4 |
+| 8 | `MESG` | `WCCMSG.CVT` | 4:82 × 3 |
+| 9 | `TEXT` | `WCCTEXT.CVT` | None; [variable data](#updates-and-text) follows the fixed fields |
+| 10 | `ACTN` | `WCCACTS.CVT` | 0:30, 30:80 × 11 |
+
+**Observed.** Every listed character field had a NUL within its width. In
+26,690 room names and 129,951 description lines, at least one byte **after**
+the first NUL was nonzero. The 30-byte owner field at 1092 started with NUL
+in all 26,720 rooms, despite nonzero tails in every one.
+
+**Policy.** Compare update images before stripping any bytes. For each character
+field require a terminator and keep only the bytes before it, including spaces.
+Do not normalize line endings, transcode high bytes or send control sequences
+to a terminal during import. Reject a nonempty room owner for this stock profile.
 
 ## Rooms and references
 
@@ -103,7 +154,7 @@ provided candidate offsets. These are relative to the 1,544-byte logical record.
 | `0x338`, `0x360` | Ten `u32` destination numbers and ten 16-bit exit types. A zero destination is an empty slot. |
 | `0x374`, `0x39C`, `0x3B0`, `0x3D8` | Four *parallel* arrays of ten parameters, widths 4, 2, 4 and 4 bytes |
 | `0x440`, `0x468`, `0x5C8` | Shop, generator and special monster: 1,643, 29 and 485 nonzero references respectively, all resolved |
-| `0x470`, `0x4D8`, `0x5CC` | Floor, hidden and placed items: 385, 8,832 and 445 nonzero references, all resolved |
+| `0x470`, `0x4D8`, `0x5CC` | Floor, hidden and placed items (17, 15 and 10 `u32` slots): 385, 8,832 and 445 nonzero references, all resolved |
 | `0x5B4`, `0x600` | Command text and room spell: 810 and 3,983 nonzero references, all resolved by number |
 
 **Inferred.** For [map-change exits (type 8)](https://github.com/jnfisher/silvermere/blob/main/crates/silvermere-types/src/enums.rs),
@@ -127,7 +178,9 @@ once. Read the `u32` sequence at 0, type at 4 and three reserved bytes at 5.
 The payload at 8 is **2,012 bytes**, not the 2,024 bytes implied by Silvermere's
 [logical NT layout](https://jnfisher.github.io/silvermere/docs/import#worldgroup-3x).
 Every fixed-size record matched its update image byte for byte, including all
-rooms. This does not establish how a changed record merges with live fields.
+rooms. Each definition was targeted exactly once. The three reserved bytes
+and all unused bytes after each fixed image were zero. This does not establish
+how a changed record merges with live fields.
 
 Text records have a `u16` part at 0, `u32` number at 16 and `u32` link at 20.
 The physical database key spans the first 18 bytes. The logical `(number, part)`
@@ -143,19 +196,64 @@ update matched the first 2,012 bytes of its source record. Only 1,988 text bytes
 fit after the fixed part. In **110** cases the first stored NUL lay beyond that
 boundary. The original NT server's handling of these tails remains unknown.
 
-**Policy.** Apply positive sequences in ascending order once. Reject gaps,
-duplicates, unknown types and unmatched keys for this stock profile. Report
-unsupported changes rather than guessing how to merge them. For a text update
-without a stored NUL, compare the entire supplied prefix, including fixed fields.
-If it matches, retain the full original text and report the short update. If it
-differs, stop without replacing the previous pack. Never pad from the next slot
+The 3,467 records form 3,267 numbers, including **number zero**. Each group
+starts at part zero and has no gaps. Only part zero has nonzero links: 641 of
+645 match a text number; **four do not**. Also, 3,426 bodies
+contain high bytes before the first NUL. A byte count does not identify an
+encoding or prove that the body is display text.
+
+**Policy.** Require consecutive parts per number. Preserve and report unresolved
+links by source key; do not follow them, substitute number zero or mistake a
+zero link for a reference. Unlike a missing exit, an unresolved link is a
+warning because its semantics are unknown. Keep the body opaque until verified.
+
+Apply sequences from 1 in ascending order once. Require exactly one update per
+definition. Reject gaps, repeated targets, duplicate sequences, unknown types,
+unmatched keys and nonzero reserved bytes. Compare the payload against the
+fixed record zero-padded to 2,012 bytes, or the first 2,012 bytes of the logical
+text record. Reject any mismatch without replacing the previous pack. When the
+prefix matches but the supplied **body** has no NUL, retain the full source
+text and report the short update. Never pad from the next slot
 or infer missing content. This preservation rule is a NextMUD decision, not an
 observation of the old server. Treat [other merge rules](https://jnfisher.github.io/silvermere/docs/import#patches-wccupdatdat)
 as hypotheses until verified; byte equality alone cannot rule out side effects.
 
+## Resources
+
+**Observed.** The following eight root streams also decoded with uncoded DCL
+literals and a 4 KiB dictionary. Counts for ZIPs are individual files, not
+archives. All 88 members used DEFLATE, passed CRC checks and contained ASCII
+with CRLF. Of the 47 house files, 31 lacked a final CRLF. All 47 were identical
+by name and bytes to files in the separate `HSE_FILES.ZIP`.
+
+| Root stream | Section | Key | Count |
+| --- | --- | --- | ---: |
+| `WCCMMHLP.MSG` | `HELP` | Message identifier | 264 |
+| `WCCTEXT.MSG` | `UITX` | Message identifier | 10 |
+| `WCCMAP01.ANS` | `ANSI` | Basename | 1 |
+| `WCCBAN.ZIP` | `DESC` | `.BAN` basename | 10 |
+| `WCCEMB.ZIP` | `DESC` | `.EMB` basename | 10 |
+| `WCCHSE.ZIP` | `DESC` | `.HSE` basename | 47 |
+| `WCCSTA.ZIP` | `DESC` | `.STA` basename | 14 |
+| `WCCSTO.ZIP` | `DESC` | `.STO` basename | 7 |
+
+**Policy.** For the two message files, recognize a line starting with 5–8
+uppercase ASCII letters or digits, one space and `{`. Take the bytes inside
+the balanced braces, preserving inner braces. One `WCCTEXT.MSG` body reaches
+depth two; splitting at the first `}` would truncate it. Reject deeper nesting,
+unclosed bodies and duplicate keys. Ignore metadata outside bodies. Keep the
+81 configuration entries in `WCCMMUD.MSG` out of the pack; `MESG` comes from
+the database, not a `.MSG` file.
+
+Require flat resource ZIPs with the indicated extensions. Use the entire member
+or map as the value. Never overlay a separate archive or open a path supplied
+by a room. Eight distinct folded map names occur: 26,490 rooms match the
+bundled map and 230 do not. Report missing maps, keep the references and omit
+the unavailable display rather than substituting the bundled map.
+
 ## World pack v1
 
-**Draft.** `world.pack` is an indexed, read-only snapshot of the resolved
+**Policy.** `world.pack` is an indexed, read-only snapshot of the resolved
 content. The importer writes explicit little-endian fields without native
 padding. All offsets below are in bytes. No archive paths, timestamps, private
 accounts or live saves belong in the pack.
@@ -180,17 +278,46 @@ Each section begins with `count + 1` section-relative `u64` offsets. The first
 is the index size, the last is the section length. Consecutive offsets delimit
 one record. Require strictly increasing offsets and keys. For example, `ROOM`
 records start with `u32 map, u32 room`, sorted numerically by that pair. Use
-binary search on indexed keys. Preserve array slots within records. Length-prefix
-text with a `u32` byte count rather than copying unused field capacity.
+binary search on indexed keys. Preserve array slots within records.
 
-Compute the content identity over canonical records in section and key order,
-not over the source files or pack bytes. Frame each section as ID and `u32`
-count, then each record as `u64` length and canonical key/value bytes. Include
-initial defaults, exclude indexes, checksums and container version. A layout-only
-change must preserve the identity; changing a destination must change it.
-Proposed digest: SHA-256 via an established implementation. Select the provider
-and finish per-section field schemas before freezing v1. CRCs detect corruption,
-not authenticity. Bound counts and check ranges before allocation or lookup.
+Require exactly `ACTN ANSI CLAS DESC HELP ITEM MESG MONS RACE ROOM SHOP SPEL
+TEXT UITX`, in that order. An empty section still has one offset, 8. Encode a
+byte string as `u32 length` then exactly that many bytes, without a terminator.
+The indexed bytes of each record are its canonical representation:
+
+- For the nine fixed-only definitions, traverse the logical record in offset
+  order. Replace each [character field](#fixed-fields) with a byte string.
+  Retain every other span at its specified width, including unknown bytes and
+  initial defaults. The key occurs only once. Compare numeric keys as unsigned
+  integers; compare `ACTN` by the ASCII-folded first string, keeping its spelling.
+- For `TEXT`, write `u32 number, u16 part`, the 14 bytes at offsets 2–15,
+  `u32 link`, then the body before its first NUL as a byte string. Require the
+  NUL within the 2,000 source bytes. Do not store Btrieve pointers.
+- For each [resource](#resources), write the folded key and the value as two
+  byte strings. Compare string keys by unsigned bytes, shorter prefix first.
+  Reject folded collisions within a section. Never use a locale for comparison.
+
+Check counts and ranges before allocation. Require exact consumption of each
+record. A string from a NUL-terminated field cannot contain NUL or reach its
+source width. Reject invalid checksums, identity mismatches and unresolved
+[room references](#rooms-and-references) before use, except for missing maps.
+Keep the warning policy for text links. Compute separate CRC-32 values for the
+directory and each complete section including its index. CRCs check corruption,
+not authenticity.
+
+Compute SHA-256 over sections in the order above. Feed each ID and `u32` count,
+then each record's `u64` length and canonical bytes in key order. Include empty
+sections. Exclude the header, directory, indexes and update history. A layout-only
+change must reproduce this same stream. Increment the format version for an
+incompatible layout and reject unsupported versions. Use an established digest
+provider; the implementation choice remains open, not the algorithm.
+
+**Synthetic framing check.** Include all sections but only one record: `TEXT`
+number 7, part 0, all other fixed fields zero and body `XY` (two ASCII bytes).
+This tests the container, not stock completeness. The record is 30 bytes,
+its offsets are 16 and 46, and its section CRC is `96b88423`. The file is 662
+bytes with directory CRC `be62ef9f`. The 150-byte identity stream hashes to
+`2d3c33fe48ea4f5536425696499df88268b96c97ffcd27f91136cae773d83541`.
 
 ## Acceptance cases
 
@@ -201,31 +328,38 @@ comparison targets for this release, not constants to substitute for decoding.
 | --- | --- |
 | Small ZIP and equivalent extracted tree, each with a populated root and empty template | Same keys and identical pack bytes, regardless of entry order |
 | Truncated stream, unsafe path, duplicate root entry or invalid size | Nonzero exit, contextual diagnostic, no new pack |
+| DCL back-reference before output, valid streams exceeding the combined budget, or corrupt nested CRC | Stop at the offending layer without publishing |
 | Stale control page, reversed PAT pair, shadow data page, hole before valid slot | Count each active record once; reject conflicting or out-of-range mappings |
+| One record per fixed layout with nonzero bytes after each NUL, then a field missing its NUL | Ignore tails only after image comparison; reject the unterminated field without borrowing a byte from its neighbor |
 | Two maps share a room number; a map-change exit targets the other one | Lookup selects the other map even when the current map has a matching number |
 | Synthetic keys for all ten kinds, shuffled sequences, then a duplicate or gap | Process in sequence order; reject each invalid variant before publication |
 | Text ending before or beyond the update boundary, then one changed prefix byte in a short update | Keep complete text; report matching short input; reject conflicting short input |
 | Fragment cycle or invalid fragment offset | Bounded failure without disclosing text |
+| Text number zero, consecutive parts, a missing link and a missing map | Keep zero and all parts; report both unresolved references without substitution |
+| Nested braces in a UI message; same key in help; high bytes in a map; five nested ZIPs including a final line without CRLF | Preserve body boundaries, section keys and original bytes; ignore external overrides |
+| Synthetic framing check above, then a different container version | Match both CRCs and identity; reject the unsupported version |
 | Same definitions in a different input order, then a changed exit | Reordering preserves the pack and identity; the change alters both |
 | Corrupt directory, oversized count, bad sentinel offset or changed section bytes | Reject before exposing any record or replacing the previous pack |
 | Pack with no source tree; later restart with an existing save | Verify without the originals; never replay updates or reset state |
 
 ## Remaining evidence
 
-- **Content:** Verify supplementary file precedence, text decoding, script
-  directives, changed-record merges and initial door states. Compare against an
-  authorized fresh NT world, not a live account database.
+- **Content:** The embedded resources take precedence by policy only. Verify
+  original override behavior, text decoding, changed-record merges and initial
+  door states against an authorized fresh NT world, not a live account database.
 - **Deployment:** The [SSH choice](feasibility.md#networking-and-ssh) remains open.
   Local verification requires neither an SSH endpoint nor a public game service.
 
-The following behavior is **unknown** for the NT release. Use an authorized
-reference session to establish each result. Record the version, setup and
-discrepancies, not the transcript, in Git. The brand demo is not a reference.
+Help references below are one-based body positions in the 1.11p-WG3NT
+`WCCMMHLP.MSG` **before sorting**. These are comparison targets, not runtime
+observations. Use an authorized session on that build. Record version, setup and
+discrepancies, not transcripts, in Git. The brand demo is not a reference.
 
-| Behavior | Comparison needed |
-| --- | --- |
-| Commands and prompts | Look, abbreviated look, empty input and invalid verb. Compare prompt placement, echo, line endings and ANSI resets. |
-| Movement | Compare a blocked door, an allowed exit and a map change where both maps contain the same room number. |
-| Text directives | Compare linked parts and a long block spanning the short-update boundary before and after startup. |
-| Timers | Measure first tick, repeat interval and expiration with one idle and one active session. |
-| Combat and spells | Hold character and equipment constant. Compare event order, resource use and outcomes across repeated trials. |
+| Behavior | Evidence | Comparison needed |
+| --- | --- | --- |
+| Commands | Documented, help 20: look inspects the room; a direction selects an adjacent room | Compare full and abbreviated forms, blocked sight and invalid verbs |
+| Prompts | Documented, help 38: status modes change the prompt; full mode adds room information on Enter | Compare empty input in each mode, echo, line endings and ANSI resets |
+| Movement | Inferred from exit keys above; permission unknown | Try a blocked door, an allowed exit and a map change with a same-number room |
+| Text directives | Unknown: body encoding, conditions, actions and link traversal | Compare linked parts and a long block across the short-update boundary before and after startup |
+| Timers | Documented, help 202 and 206: five-second exit delay and 20-second minimum for rest or meditation bonuses | Measure first tick, repetition and interruption by movement or combat |
+| Combat and spells | Documented, help 50: strength affects attacks and damage; exact formulas and spell order unknown | Vary only strength across repeated trials; compare hit rate, damage, spell cost and event order |
