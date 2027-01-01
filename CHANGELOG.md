@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.8.0) [0.8.0](https://github.com/kyaulabs/nextmud/compare/v0.7.1...v0.8.0) - (2027-01-01)
+
+### 🚀 Features
+
+- [Console] Color room details and movement feedback ([3861ccb](https://github.com/kyaulabs/nextmud/commit/3861ccb7268663a64dc33805ab58fc3942f7cf5843777f5c0553e38f3153a772))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.7.1) [0.7.1](https://github.com/kyaulabs/nextmud/compare/v0.7.0...v0.7.1) - (2027-01-01)
 
 ### 🐛 Bug Fixes

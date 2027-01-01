@@ -158,6 +158,30 @@ void safe_colors() {
     }
 }
 
+void room_colors() {
+    nextmud::Reply room{Event::room, "P\x1b[31mond", {"Mist\x1b[2J", "Caf\x82"}, {"north", "west"}};
+    if (render(room, true) != "\x1b[1;36mPond\x1b[0m\n"
+                              "\x1b[0;37mMist\x1b[0m\n\x1b[0;37mCafé\x1b[0m\n"
+                              "\x1b[0;32mExits: north, west\x1b[0m\n" ||
+        render(room, false) != "Pond\nMist\nCafé\nExits: north, west\n") {
+        throw std::runtime_error("apply only console colors to sanitized room fields");
+    }
+}
+
+void movement_colors() {
+    const Pack pack(encode_pack(trail()));
+    Explorer player(pack, start);
+    std::istringstream input("exits\ns\ne\nquit\n");
+    std::ostringstream output;
+    run_console(player, input, output, true);
+    if (output.str() != "\x1b[1;36mPond\x1b[0m\n\x1b[0;32mExits: north, northeast\x1b[0m\n"
+                        "> \x1b[0;32mExits: north, northeast\x1b[0m\n"
+                        "> \x1b[1;31mYou cannot go that way.\x1b[0m\n"
+                        "> \x1b[1;31mYou cannot go that way.\x1b[0m\n> Goodbye.\n") {
+        throw std::runtime_error("color missing and hidden paths identically and reset before prompts");
+    }
+}
+
 void transcript() {
     const Pack pack(encode_pack(trail()));
     Explorer player(pack, start);
@@ -229,6 +253,8 @@ int main() {
         resource_limit();
         plain_output();
         safe_colors();
+        room_colors();
+        movement_colors();
         transcript();
         bounded_input();
         starting_room();

@@ -218,11 +218,18 @@ parameters, as well as every other type. This is a conservative offline rule,
 not proof of player permissions. A blocked direction does not reveal whether
 there is a hidden, locked or otherwise unsupported exit.
 
-The [renderer](../../src/console.cpp) converts CP437 to UTF-8 and normalizes
-line endings. It allows only reset, intensity and basic foreground/background
-SGR codes from help and map resources on a color terminal. It never executes
-text directives. Compare search, key and door behavior with authorized evidence
-and synthetic scenarios before enabling those actions on stock packs.
+**Static evidence.** The room display code in `WCCMMUD.DLL` associates the
+name at `0x105` with ANSI SGR `1;36` and description lines at `0x13A` with
+`0;37;40`. The exit list uses a palette entry for `0;32`. Some movement
+denials use `1;31;40`. These are formatting choices in the module, not RGB
+values stored in room records or proof of every runtime display mode.
+
+**Rendering policy.** The [renderer](../../src/console.cpp) converts CP437 to
+UTF-8, normalizes line endings and strips room controls before applying those
+foregrounds. It leaves the background to the terminal, resets each styled
+line and colors all movement denials alike. Only help and map resources may
+supply their own reset, intensity and basic foreground/background SGR codes
+on a color terminal. The renderer never executes text directives.
 
 ## Updates and text
 
