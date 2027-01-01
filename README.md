@@ -20,7 +20,7 @@ an indexed, read-only world pack without running the installer or game DLLs.
 **Status:** Phase 2. You can [import and verify a world pack](docs/setup.md#import-and-verify-a-world-pack)
 on Linux and [explore it locally](docs/setup.md#explore-a-world-pack). The
 console supports basic movement and optional level-one characters who can
-practice picking locks. Searches, saves and multiplayer are not yet available.
+pick locks and search for hidden exits. Saves and multiplayer are not yet available.
 
 * [Quick Start](#quick-start)
 * [Included Files](#included-files)

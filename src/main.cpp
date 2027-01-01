@@ -47,8 +47,9 @@ int main(int argc, char** argv) {
     const std::string_view mode = argc == 4 ? argv[3] : "";
     const std::string_view command = argc > 1 ? argv[1] : "";
     const bool verify = command == "--pack" && mode == "--verify";
-    const bool character = argc == 7 && command == "--pack" && std::string_view(argv[3]) == "--console" &&
-                           std::string_view(argv[4]) == "--character";
+    const bool search = argc == 8 && std::string_view(argv[7]) == "--practice-search";
+    const bool character = (argc == 7 || search) && command == "--pack" &&
+                           std::string_view(argv[3]) == "--console" && std::string_view(argv[4]) == "--character";
     const bool console = character || (command == "--pack" && mode == "--console");
     const bool check = command == "--import" && (mode == "--check-archives" ||
                        mode == "--check-records" || mode == "--check-world");
@@ -58,14 +59,15 @@ int main(int argc, char** argv) {
                      "--check-archives|--check-records|--check-world\n"
                      "       nextmud --import <ZIP or directory> --output <world.pack>\n"
                      "       nextmud --pack <world.pack> --verify\n"
-                     "       nextmud --pack <world.pack> --console [--character <race> <class>]\n";
+                     "       nextmud --pack <world.pack> --console [--character <race> <class> [--practice-search]]\n";
         return 2;
     }
     try {
         if (verify || console) {
             const auto pack = nextmud::read_pack(argv[2]);
             if (console) {
-                auto player = character ? nextmud::Explorer(pack, {.race = argv[5], .profession = argv[6]})
+                const auto practice = search ? nextmud::Practice::search : nextmud::Practice::doors;
+                auto player = character ? nextmud::Explorer(pack, {argv[5], argv[6]}, practice)
                                         : nextmud::Explorer(pack);
                 const bool color = isatty(STDOUT_FILENO) && !std::getenv("NO_COLOR");
                 nextmud::run_console(player, std::cin, std::cout, color);

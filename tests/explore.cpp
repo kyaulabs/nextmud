@@ -64,10 +64,16 @@ nextmud::World school() {
     };
     auto& race = add(Kind::race, 7, "Hill Folk");
     test_data::put16(race, 32, 30);
+    test_data::put16(race, 34, 23);
     test_data::put16(race, 40, 38);
+    test_data::put16(race, 42, 17);
+    test_data::put16(race, 52, 77);
+    test_data::put16(race, 74, 4);
     test_data::put16(race, 50, 180); // A bonus alone is not a skill grant.
     test_data::put16(race, 72, 5);
-    add(Kind::clas, 3, "Smith");
+    auto& smith = add(Kind::clas, 3, "Smith");
+    test_data::put16(smith, 44, 77);
+    test_data::put16(smith, 74, 0xfffe);
     auto& scout = add(Kind::clas, 9, "Scout");
     test_data::put16(scout, 44 + 18, 37);
     test_data::put16(scout, 74 + 18, 0xfffe);
@@ -77,10 +83,12 @@ nextmud::World school() {
 void character_stats() {
     const Pack pack(encode_pack(school()));
     Explorer smith(pack, {"hill folk", "SMITH"});
-    const auto expected = "Race: Hill Folk\nClass: Smith\nLevel: 1\nIntellect: 30\nAgility: 38\nPicklocks: 0\n";
+    // (5 * 30 + 2 * 23 + 17) / 8, rounded down, plus 4 and minus 2.
+    const auto expected = "Race: Hill Folk\nClass: Smith\nLevel: 1\nIntellect: 30\nWillpower: 23\n"
+                          "Agility: 38\nCharm: 17\nPerception: 28\nPicklocks: 0\n";
     if (render(smith.command("STATS"), false) != expected ||
         Explorer(pack).command("stats").event != Event::unknown) {
-        throw std::runtime_error("only a character has race and class stats; a bonus cannot grant Picklocks");
+        throw std::runtime_error("show derived Perception independently of Picklocks for a character only");
     }
 }
 
@@ -243,6 +251,171 @@ void opening_a_pair() {
         other.command("open nw").event != Event::locked ||
         Explorer(pack, trainee).command("open nw").event != Event::locked) {
         throw std::runtime_error("opening a door updates both directions in this session only");
+    }
+}
+
+void search_misses() {
+    const Pack pack(encode_pack(school()));
+    Explorer scout(pack, trainee);
+    const auto before = render(scout.command("look"), false);
+    for (auto command : {"sea e", "sear east", "Searc\tEAS", "search east"}) {
+        if (render(scout.command(command), false) != "You find nothing to the east.\n" ||
+            Explorer(pack).command(command).event != Event::unknown) {
+            throw std::runtime_error("search shortcuts require a character and must not reveal unsupported exits");
+        }
+    }
+    for (auto command : {"se n", "sea st", "sea north east", "search ea", "searchx e"}) {
+        if (scout.command(command).event != Event::unknown) {
+            throw std::runtime_error("search takes a single direction, not another command or extra words");
+        }
+    }
+    if (scout.command("se").event != Event::blocked || scout.command("sea").event != Event::unavailable ||
+        render(scout.command("sea n"), true) != "You find nothing to the north.\n" ||
+        render(scout.command("sea up"), false) != "You find nothing above you.\n" ||
+        render(scout.command("sea d"), false) != "You find nothing below you.\n" ||
+        render(scout.command("look"), false) != before || scout.location() != start) {
+        throw std::runtime_error("searching must not move, search for items or change a room on a miss");
+    }
+}
+
+nextmud::World passage() {
+    auto world = school();
+    auto& race = world.definitions.at({Kind::race, 7}).image;
+    test_data::put16(race, 74, 89); // Perception 115: even a roll of 99 succeeds.
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    test_data::put32(pond, 0x338 + 2 * 4, 3);
+    test_data::put32(pond, 0x374 + 2 * 4, 2);
+    auto& cave = add_room(world, {1, 3}, "Cave");
+    test_data::put32(cave, 0x338 + 3 * 4, 1);
+    test_data::put16(cave, 0x360 + 3 * 2, 6);
+    test_data::put32(cave, 0x374 + 3 * 4, 2);
+    return world;
+}
+
+void perception_rolls() {
+    const Pack pack(encode_pack(school()));
+    const nextmud::Character scout(pack, trainee);
+    if (scout.perception != 30 || !scout.can_find_exit(14) || scout.can_find_exit(15)) {
+        throw std::runtime_error("discovery requires a roll strictly below Perception minus 15");
+    }
+    auto world = school();
+    test_data::put16(world.definitions.at({Kind::race, 7}).image, 74, 0xffe2);
+    const Pack low(encode_pack(world));
+    const nextmud::Character novice(low, trainee);
+    if (novice.perception != -4 || !novice.can_find_exit(2) || novice.can_find_exit(3) || novice.can_find_exit(-1)) {
+        throw std::runtime_error("even negative Perception has a three-roll floor");
+    }
+    const Pack high(encode_pack(passage()));
+    const nextmud::Character expert(high, trainee);
+    if (!expert.can_find_exit(99) || expert.can_find_exit(100)) {
+        throw std::runtime_error("only accept percentile rolls from 0 through 99");
+    }
+}
+
+void discover_exit() {
+    const Pack pack(encode_pack(passage()));
+    Explorer scout(pack, trainee);
+    Explorer other(pack, trainee);
+    const auto hidden = "Exits: north, northeast\n";
+    const auto visible = "Exits: north, east, northeast\n";
+    if (render(scout.command("exits"), false) != hidden || scout.command("e").event != Event::blocked ||
+        scout.command("l e").event != Event::blocked ||
+        render(scout.command("sea e"), true) != "You discover an exit to the east.\n" ||
+        render(scout.command("exits"), false) != visible ||
+        render(scout.command(""), false) != "Pond\n" + std::string(visible) ||
+        render(scout.command("search east"), false) != "You find nothing to the east.\n" ||
+        scout.command("l eas").event != Event::blocked || scout.location() != start) {
+        throw std::runtime_error("discover a passage once without moving or seeing through it");
+    }
+    const auto original = pack.find({Kind::room, 1, 1});
+    if (render(other.command("exits"), false) != hidden || other.command("east").event != Event::blocked ||
+        render(Explorer(pack, trainee).command("exits"), false) != hidden || !original ||
+        nextmud::room_exit(original->image, 2).first != 2) {
+        throw std::runtime_error("a discovery must not change the pack or another session");
+    }
+}
+
+void passage_round_trip() {
+    const Pack pack(encode_pack(passage()));
+    Explorer scout(pack, trainee);
+    std::istringstream input("e\nsea e\nexits\ne\nw\nsearch west\nw\nquit\n");
+    std::ostringstream output;
+    run_console(scout, input, output, false);
+    if (output.str() != "Pond\nExits: north, northeast\n> You cannot go that way.\n"
+                        "> You discover an exit to the east.\n> Exits: north, east, northeast\n"
+                        "> Cave\nExits: none\n> You cannot go that way.\n"
+                        "> You discover an exit to the west.\n> Pond\nExits: north, east, northeast\n> Goodbye.\n" ||
+        scout.location() != start) {
+        throw std::runtime_error("each hidden side needs its own search; discoveries survive a return trip");
+    }
+}
+
+void restricted_searches() {
+    for (int field = 0; field < 12; ++field) {
+        auto world = passage();
+        auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+        auto& cave = world.definitions.at({Kind::room, 1, 3}).image;
+        switch (field) {
+        case 0: test_data::put32(pond, 0x374 + 2 * 4, 3); break; // Extra flag.
+        case 1: test_data::put32(pond, 0x374 + 2 * 4, 4); break; // Not a session discovery.
+        case 2: test_data::put16(pond, 0x39c + 2 * 2, 1); break;
+        case 3: test_data::put32(pond, 0x3b0 + 2 * 4, 1); break;
+        case 4: test_data::put32(cave, 0x3d8 + 3 * 4, 1); break;
+        case 5: test_data::put32(cave, 0x338 + 3 * 4, 2); break; // Wrong destination.
+        case 6: test_data::put16(cave, 0x360 + 3 * 2, 7); break; // Locked return.
+        case 7: test_data::put16(pond, 0x360 + 2 * 2, 9); break; // Trap.
+        case 8: test_data::put16(cave, 0x5fa, 1); break;
+        case 9: test_data::put16(pond, 0x5fa, 1); break;
+        case 10: test_data::put16(cave, 0x360 + 3 * 2, 0); break; // Extra parameters on a plain return.
+        case 11: // Even a self-loop with matching opposite slots is ineligible.
+            test_data::put32(pond, 0x338 + 2 * 4, 1);
+            test_data::put32(pond, 0x338 + 3 * 4, 1);
+            test_data::put16(pond, 0x360 + 3 * 2, 6);
+            test_data::put32(pond, 0x374 + 3 * 4, 2);
+            break;
+        default: throw std::logic_error("unknown search fixture");
+        }
+        const Pack pack(encode_pack(world));
+        Explorer scout(pack, trainee);
+        if (render(scout.command("sea e"), false) != "You find nothing to the east.\n" ||
+            scout.command("e").event != Event::blocked || scout.command("l e").event != Event::blocked ||
+            render(scout.command("exits"), false) != "Exits: north, northeast\n" || scout.location() != start) {
+            throw std::runtime_error("unsupported passages stay hidden even with guaranteed search rolls");
+        }
+    }
+}
+
+void plain_return() {
+    auto world = passage();
+    auto& cave = world.definitions.at({Kind::room, 1, 3}).image;
+    test_data::put16(cave, 0x360 + 3 * 2, 0);
+    test_data::put32(cave, 0x374 + 3 * 4, 0);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    if (scout.command("sea e").event != Event::discovered || scout.command("e").name != "Cave" ||
+        scout.command("w").name != "Pond" || scout.command("ne").name != "Grove" ||
+        scout.command("e").event != Event::blocked || render(scout.command("exits"), false) != "Exits: southwest\n") {
+        throw std::runtime_error("plain returns stay open and discoveries never cross map boundaries");
+    }
+}
+
+void search_practice() {
+    auto world = workshop();
+    auto& ridge = world.definitions.at({Kind::room, 1, 2}).image;
+    auto& cache = add_room(world, {1, 4}, "Cache");
+    test_data::put32(ridge, 0x338 + 8 * 4, 4);
+    test_data::put16(ridge, 0x360 + 8 * 2, 6);
+    test_data::put32(ridge, 0x374 + 8 * 4, 2);
+    test_data::put32(cache, 0x338 + 9 * 4, 2);
+    test_data::put16(world.definitions.at({Kind::race, 7}).image, 74, 89);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee, nextmud::Practice::search);
+    if (Explorer(pack).location() != start || Explorer(pack, trainee).location() != RoomId{2, 2} ||
+        scout.location() != RoomId{1, 2} || render(scout.command("l"), false) != "Ridge\nExits: south\n" ||
+        render(scout.command("sea u"), false) != "You discover an exit above you.\n" ||
+        scout.command("up").name != "Cache" || scout.command("dow").name != "Ridge" ||
+        scout.command("s").name != "Pond" || render(scout.command("l n"), false) != "Ridge\nExits: south, up\n") {
+        throw std::runtime_error("search practice selects a separate start without disclosing the direction");
     }
 }
 
@@ -706,6 +879,13 @@ int main() {
         unsupported_doors();
         picking_unlocks_only();
         opening_a_pair();
+        search_misses();
+        perception_rolls();
+        discover_exit();
+        passage_round_trip();
+        restricted_searches();
+        plain_return();
+        search_practice();
         door_shortcuts();
         door_return_trip();
         brief_refresh();

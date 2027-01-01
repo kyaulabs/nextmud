@@ -170,6 +170,13 @@ std::string render(const Reply& reply, bool color) {
     }
     case Event::resource:
         return display(std::string(reply.body.begin(), reply.body.end()), color);
+    case Event::search_miss:
+    case Event::discovered:
+        out = reply.event == Event::discovered ? "You discover an exit " : "You find nothing ";
+        if (reply.name == "up" || reply.name == "down") {
+            return out + (reply.name == "up" ? "above you.\n" : "below you.\n");
+        }
+        return display(out + "to the " + reply.name + ".", false);
     case Event::locked: return "The door is locked.\n";
     case Event::unlocked: return "You unlock the door.\n";
     case Event::opened: return "You open the door.\n";

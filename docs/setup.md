@@ -208,16 +208,31 @@ Character sessions prefer a starting room with a return route and a door
 that gives a picking bonus. If none qualifies, the default start applies.
 
 * `stats` or `status` (`st`, `sta`, `stat`, `statu`) shows race, class, level,
-  Intellect, Agility and Picklocks. **`s` always means south.**
+  Intellect, Willpower, Agility, Charm, Perception and Picklocks.
+  **`s` always means south.**
 * `open <direction>` (`op`) reports a lock or opens an unlocked door. Try
   `picklock <direction>` (`pi`, `pic`, `pick`, etc.) to unlock it. A zero
   skill cannot succeed. A successful pick leaves the door closed.
 * Walk through an open door as usual. `close <direction>` (`cl`) closes it
   without relocking it. Both sides share state until you quit. Use `look` to refresh.
+* `search <direction>` (`sea`) uses Perception to find a hidden exit. `se`
+  still means southeast. A failed search reveals nothing. You can try again.
 
-Only [simple paired doors](planning/compatibility.md#local-exploration) are
-supported. Other restricted routes stay hidden. Searches, keys, gates, traps,
-equipment and character saves are not enabled.
+To practice searching instead of picking locks, add `--practice-search`:
+
+```sh
+./build/nextmud --pack ./content/world.pack --console --character "$race" "$class" --practice-search
+```
+
+This starts you near a searchable passage without revealing its direction.
+If the pack has no suitable starting room, the console reports an error.
+Search a direction, then type `exits` to check the list. A discovery lets you
+walk through the passage but not look through it. If the return is hidden,
+search in the opposite direction. Discoveries last until you quit.
+
+Only [simple paired doors and passages](planning/compatibility.md#local-exploration)
+are supported. Other restricted routes stay hidden. Bare `search` (items),
+keys, gates, traps, equipment and character saves are not enabled.
 
 On a color terminal, room titles use bright cyan, descriptions light gray,
 exits green and blocked movement bright red. The terminal palette determines
