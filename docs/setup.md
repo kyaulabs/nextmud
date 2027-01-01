@@ -88,8 +88,11 @@ Dependabot checks GitHub Actions weekly; review updates before merging.
 
 ## Native tests
 
-Use a C++20 compiler, CMake 3.20 or newer with CTest, and Ninja on Linux x86-64.
-Run the same checks as the policy workflow from the repository root:
+Use Linux x86-64 with `openat2` (kernel 5.6 or newer), a C++20 compiler,
+CMake 3.20 or newer with CTest, Ninja and system zlib headers and libraries
+(`zlib1g-dev` on Debian or Ubuntu). The importer uses zlib for raw DEFLATE and
+CRC-32. A dynamically linked build needs `libz` at runtime. Run the same checks
+as the policy workflow from the repository root:
 
 ```sh
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -97,10 +100,27 @@ cmake --build build
 ctest --test-dir build --output-on-failure --no-tests=error
 ```
 
-This builds the `nextmud_import` library and `archive_tests`, not a server.
-The tests use only synthetic data. They check archive metadata, not decompression
-or database decoding. See the [development plan](planning/execution-order.md#phase-1-world-pack-import-and-verification)
-for the remaining importer work.
+The tests build synthetic media and exercise the command with both ZIP and
+directory inputs. They do not need the original files or a network service.
+
+## Check an installation
+
+With an authorized copy of MajorMUD 1.11p-WG3NT, run **one** of these commands:
+
+```sh
+./build/nextmud --import ./local/WCCNT8PJ.ZIP --check-archives
+./build/nextmud --import /path/to/extracted-directory --check-archives
+```
+
+The directory must contain `WCCMMUD.Z` at its root. Do not pass the inner file
+itself. Use real paths, not symlinks. The check reads the selected streams in
+memory, validates their lengths and ZIP CRCs, and reports the file count and
+byte total. It never launches the installer, writes a pack or touches saves.
+
+Exit status `0` means the [archive checks](planning/compatibility.md#selecting-the-source)
+passed, **not** that the databases are valid. Status `1` indicates an input or
+read failure and `2` indicates incorrect arguments. The planned `--output` and
+`--verify` modes are not available yet.
 
 ## Optional Discord notifications
 
