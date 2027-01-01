@@ -421,7 +421,7 @@ std::optional<Record> Pack::find(DefinitionKey key) const {
     return decode_definition(key.kind, row, static_cast<std::size_t>(row.data() - bytes_.data()));
 }
 
-std::optional<Buffer> Pack::resource(std::string_view section, std::string key) const {
+std::optional<Buffer> Pack::resource(std::string_view section, std::string key, std::size_t limit) const {
     const auto it = std::ranges::find(sections, section, &Section::id);
     if (it == std::end(sections) || !it->resources) {
         throw std::invalid_argument("unknown resource section");
@@ -432,7 +432,29 @@ std::optional<Buffer> Pack::resource(std::string_view section, std::string key) 
     }
     read_string(row);
     const auto value = read_string(row);
+    if (value.size() > limit) {
+        return std::nullopt;
+    }
     return Buffer(value.begin(), value.end());
+}
+
+RoomId Pack::room_id(std::size_t index) const {
+    const auto rooms = index_of(bytes_, std::ranges::find(sections, Kind::room, &Section::kind));
+    if (index >= rooms.count) {
+        throw std::out_of_range("room index outside pack");
+    }
+    const auto key = packed_key(Kind::room, rooms.row(index));
+    return {key.first, key.second};
+}
+
+std::vector<std::string> Pack::help_topics() const {
+    const auto index = index_of(bytes_, std::ranges::find(sections, "HELP", &Section::id));
+    std::vector<std::string> topics;
+    topics.reserve(index.count);
+    for (std::size_t i = 0; i < index.count; ++i) {
+        topics.emplace_back(resource_key(index.row(i)));
+    }
+    return topics;
 }
 
 std::string Pack::identity() const {

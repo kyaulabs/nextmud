@@ -9,8 +9,9 @@ rules that are not fully described by those records.
 
 See the [development plan](execution-order.md) for phases 0–8, estimates and
 acceptance checks. This study distinguishes observations from proposed design.
-[Import and verification](../setup.md#import-and-verify-a-world-pack) work on
-the stock NT data. No gameplay comparison or capacity benchmark has run.
+[Import and verification](../setup.md#import-and-verify-a-world-pack) and the
+[local console](../setup.md#explore-a-world-pack) work on the stock NT data.
+No comparison with the original runtime or capacity benchmark has run.
 
 ## Installation media
 
@@ -139,6 +140,7 @@ Only import needs the original ZIP. The `--serve` command is still planned:
 ```sh
 ./nextmud --import ./local/WCCNT8PJ.ZIP --output ./content/world.pack
 ./nextmud --pack ./content/world.pack --verify
+./nextmud --pack ./content/world.pack --console
 ./nextmud --pack ./content/world.pack --serve
 ```
 
