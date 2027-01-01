@@ -15,7 +15,7 @@ The preview and editable site share the same screens. Edit the source files for 
 ## Integration
 
 1. Start from index.html. Use the theme switch in the header. The site reads the browser preference on first load and remembers a selection when storage is available.
-2. Keep data-theme on the document root for consistent palettes. tokens.css holds both sets of variables. In the interface, --nm-gold fills the primary action, --nm-onaccent sets its text and --nm-pine marks secondary actions. --nm-red is the warm copper of the dragon.
+2. Keep data-theme on the document root for consistent palettes. tokens.css holds both sets of variables. In the interface, --nm-gold fills the primary action, --nm-onaccent sets its text and --nm-pine marks secondary actions. --nm-red is the signature red of the dragon.
 3. Adjust the sample copy, room data and navigation for the real application. The local four-room quest runs entirely in memory. The site does not connect to a game service. No account credentials are requested.
 4. Supply your actual canonical URL and an absolute og:image URL before sharing a deployed page. The two assets/share images are 1200 by 630. Adjust the manifests if the hosted path changes. Keep the font license files with the WOFF2 files.
 5. Review the layout in the intended client. 07-Interface includes desktop and mobile references at 1440 and 390 CSS pixels.

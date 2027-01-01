@@ -1,7 +1,7 @@
 :root, [data-theme="light"] {
   --nm-bg: #FAF6E9;
   --nm-ink: #20292B;
-  --nm-red: #AE411C;
+  --nm-red: #A3101B;
   --nm-gold: #835118;
   --nm-muted: #505E5D;
   --nm-panel: #F0EADC;
@@ -29,7 +29,7 @@
 [data-theme="dark"] {
   --nm-bg: #1B1D1F;
   --nm-ink: #F7EFDA;
-  --nm-red: #F17243;
+  --nm-red: #FF4A39;
   --nm-gold: #EDBC6F;
   --nm-muted: #B5C1BE;
   --nm-panel: #26292B;
