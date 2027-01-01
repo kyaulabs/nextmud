@@ -1,4 +1,4 @@
-# 🚀 {{PROJECT}} {{VERSION}}
+# 🚀 NextMUD {{VERSION}}
 
 <!-- Replace all placeholders. Remove optional sections that do not apply. -->
 

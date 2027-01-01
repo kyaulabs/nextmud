@@ -6,6 +6,11 @@
   Never push directly to `main` or `develop`.
 - For behavior changes, reproduce the problem with a focused test, make it pass,
   then refactor. Run the relevant checks and review the diff before handoff.
+- Use the original game files in `local/` as read-only inputs for local research,
+  import and verification. Never stage, commit or upload those files, excerpts,
+  extracted assets or converted packs to GitHub. This includes issues, PRs,
+  logs, artifacts and releases. Only publish format facts such as field offsets
+  and aggregate counts. Use synthetic data in shared tests and examples.
 - Do not read or commit credentials. Use examples with placeholders. Keep the
   staged Betterleaks and commit-message hooks enabled; never bypass a failed check.
 - Sign Conventional Commits with GPG. Explain what changed and why. Stage only

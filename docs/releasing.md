@@ -1,4 +1,4 @@
-# Releasing
+# Releasing NextMUD
 
 Work branches merge into `develop`. Promote a reviewed `release/X.Y.Z` branch
 to `main`, publish from that merge and back-merge `main` into `develop`.
@@ -33,7 +33,7 @@ git cliff --tag "v$version" --output CHANGELOG.md
 
 `--tag` labels the upcoming entry without creating a Git tag. Without `--tag`,
 `git cliff --output CHANGELOG.md` groups pending changes under `[unreleased]`.
-Use `--github-repo OWNER/REPOSITORY` if the upstream cannot be detected.
+Use `--github-repo kyaulabs/nextmud` if git-cliff cannot detect the upstream.
 Check links, previous releases, breaking changes and migration instructions.
 Update project version files and stage them explicitly with the changelog.
 
