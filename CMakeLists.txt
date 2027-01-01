@@ -13,7 +13,7 @@ add_library(nextmud_import STATIC
 target_link_libraries(nextmud_import PRIVATE ZLIB::ZLIB OpenSSL::Crypto)
 target_include_directories(nextmud_import PUBLIC src)
 
-add_library(nextmud_explore STATIC src/character.cpp src/explore.cpp src/console.cpp)
+add_library(nextmud_explore STATIC src/character.cpp src/inventory.cpp src/explore.cpp src/console.cpp)
 target_link_libraries(nextmud_explore PUBLIC nextmud_import)
 
 add_executable(nextmud src/main.cpp)
