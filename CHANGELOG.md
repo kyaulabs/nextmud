@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.12.1) [0.12.1](https://github.com/kyaulabs/nextmud/compare/v0.12.0...v0.12.1) - (2027-01-01)
+
+### 🐛 Bug Fixes
+
+- [Console] Label discovered exits as secret passages ([600e285](https://github.com/kyaulabs/nextmud/commit/600e28589261d5a4eb4623e5aa3e44ffad17f633c501dbb14b2a191271762e2e))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.12.0) [0.12.0](https://github.com/kyaulabs/nextmud/compare/v0.11.0...v0.12.0) - (2027-01-01)
 
 ### 🚀 Features
