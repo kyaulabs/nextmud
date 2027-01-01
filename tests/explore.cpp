@@ -52,6 +52,22 @@ nextmud::World trail() {
     return world;
 }
 
+void brief_refresh() {
+    auto world = trail();
+    std::copy_n("Ripples", 7, world.definitions.at({Kind::room, 1, 1}).image.data() + 314);
+    const Pack pack(encode_pack(world));
+    Explorer player(pack, start);
+    std::istringstream input("\r\n\nl\nquit\n");
+    std::ostringstream output;
+    run_console(player, input, output, false);
+    if (output.str() != "Pond\nRipples\nExits: north, northeast\n"
+                        "> Pond\nExits: north, northeast\n> Pond\nExits: north, northeast\n"
+                        "> Pond\nRipples\nExits: north, northeast\n> Goodbye.\n" ||
+        player.location() != start) {
+        throw std::runtime_error("Enter refreshes the room without description lines");
+    }
+}
+
 void visible_exits() {
     const Pack pack(encode_pack(trail()));
     Explorer player(pack, start);
@@ -62,6 +78,48 @@ void visible_exits() {
     }
     if (exits.event != Event::exits || exits.exits != expected || player.command("l").exits != expected) {
         throw std::runtime_error("only ordinary and plain map exits should be listed");
+    }
+}
+
+void movement_views() {
+    auto world = trail();
+    std::copy_n("Boulders", 8, world.definitions.at({Kind::room, 1, 2}).image.data() + 314);
+    std::copy_n("Trees", 5, world.definitions.at({Kind::room, 2, 1}).image.data() + 314);
+    const Pack pack(encode_pack(world));
+    Explorer player(pack, start);
+    Explorer other(pack, start);
+    if (render(player.command(" BrIeF "), false) != "Brief mode enabled.\n" ||
+        render(player.command("n"), false) != "Ridge\nExits: south\n" ||
+        player.command("look").lines != std::vector<std::string>{"Boulders"} ||
+        player.command("s").name != "Pond" || !player.command("ne").lines.empty() ||
+        other.command("north").lines != std::vector<std::string>{"Boulders"} ||
+        render(player.command("VERBOSE"), false) != "Verbose mode enabled.\n" ||
+        player.command("sw").name != "Pond" || player.command("ne").lines != std::vector<std::string>{"Trees"} ||
+        !player.command("").lines.empty()) {
+        throw std::runtime_error("brief and verbose control movement descriptions per session");
+    }
+}
+
+void directional_look() {
+    auto world = trail();
+    std::copy_n("Trees", 5, world.definitions.at({Kind::room, 2, 1}).image.data() + 314);
+    const Pack pack(encode_pack(world));
+    Explorer player(pack, start);
+    (void)player.command("brief");
+    if (render(player.command("L\t NE"), false) != "Grove\nTrees\nExits: southwest\n" ||
+        player.command("look north").name != "Ridge" || player.location() != start ||
+        player.command("l").name != "Pond" || player.command("look n e").event != Event::unknown) {
+        throw std::runtime_error("look in one direction without changing rooms or using brief mode");
+    }
+    for (auto input : {"l east", "look w", "look nw", "l se", "l sw", "l s"}) {
+        const auto reply = player.command(input);
+        if (reply.event != Event::blocked || !reply.name.empty() || !reply.exits.empty() ||
+            !reply.lines.empty() || player.location() != start) {
+            throw std::runtime_error("directional look must not reveal restricted paths");
+        }
+    }
+    if (!player.command("ne").lines.empty() || player.location() != RoomId{2, 1}) {
+        throw std::runtime_error("directional look must not change the arrival mode");
     }
 }
 
@@ -115,6 +173,71 @@ void help() {
     }
 }
 
+void help_menu() {
+    auto world = trail();
+    const std::string menu = "\x1b[2J\x1b[1;33mPaths\x1b[0m - trail guide\r\n";
+    world.help["HL1B0"] = Bytes(menu.begin(), menu.end());
+    world.help["HL1T1"] = {'p', 'a', 't', 'h', 's'};
+    const Pack pack(encode_pack(world));
+    Explorer player(pack, start);
+    const auto reply = player.command("help");
+    if (render(reply, false) != "Paths - trail guide\n" ||
+        render(reply, true) != "\x1b[1;33mPaths\x1b[0m - trail guide\x1b[0m\n") {
+        throw std::runtime_error("show the help menu without raw IDs or screen controls");
+    }
+}
+
+nextmud::World guide() {
+    auto world = trail();
+    auto topic = [&](const std::string& suffix, std::string_view aliases, char body) {
+        world.help["HL1T" + suffix] = Bytes(aliases.begin(), aliases.end());
+        world.help["HL1B" + suffix] = {static_cast<std::uint8_t>(body)};
+    };
+    topic("1", "  Trails  Walk Paths", 'a');
+    topic("1A", "Trailhead  Routes Paths", 'b');
+    topic("2", "Trail", 'c');
+    world.help["HL1T3"] = {'L', 'o', 's', 't'};
+    world.ui["HL1B3"] = {'u'};
+    return world;
+}
+
+void named_help() {
+    const Pack pack(encode_pack(guide()));
+    Explorer player(pack, start);
+    if (render(player.command("HELP   wAlK"), false) != "a\n" ||
+        render(player.command("help\troutes"), false) != "b\n" ||
+        render(player.command("help trail"), false) != "c\n" ||
+        player.command("help paths").event != Event::unavailable ||
+        player.command("help lost").event != Event::unavailable ||
+        player.command("help walk paths").event != Event::unavailable) {
+        throw std::runtime_error("use unique help aliases with matching body suffixes");
+    }
+}
+
+void help_prefixes() {
+    const Pack pack(encode_pack(guide()));
+    Explorer player(pack, start);
+    if (render(player.command("help trailh"), false) != "b\n" ||
+        player.command("help trai").event != Event::unavailable ||
+        player.command("help pat").event != Event::unavailable) {
+        throw std::runtime_error("resolve shortened menu labels only when one page matches");
+    }
+}
+
+void topic_list() {
+    auto world = guide();
+    world.help["HL1T4"] = {27, '[', '2', 'J'};
+    world.help["HL1B4"] = {'x'};
+    const Pack pack(encode_pack(world));
+    Explorer player(pack, start);
+    const auto list = player.command("help topics");
+    if (list.event != Event::help ||
+        list.lines != std::vector<std::string>{"ROUTES", "TRAIL", "TRAILHEAD", "TRAILS", "WALK"} ||
+        render(list, true).find('\x1b') != std::string::npos) {
+        throw std::runtime_error("list only safe, unambiguous keywords with matching pages");
+    }
+}
+
 void maps() {
     auto world = trail();
     world.maps["WATER.ANS"] = {0x1b, '[', '0', 'm', 0xdb};
@@ -133,6 +256,8 @@ void resource_limit() {
     auto world = trail();
     world.help["LIMIT"] = Bytes(65'536, 'a');
     world.help["LARGE"] = Bytes(65'537, 'b');
+    world.help["HL1T1"] = {'l', 'a', 'r', 'g', 'e'};
+    world.help["HL1B1"] = {'x'};
     const Pack pack(encode_pack(world));
     Explorer player(pack, start);
     if (player.command("help limit").body.size() != 65'536 ||
@@ -245,10 +370,17 @@ void look() {
 int main() {
     try {
         look();
+        brief_refresh();
         visible_exits();
+        movement_views();
+        directional_look();
         movement();
         restricted_paths();
         help();
+        help_menu();
+        named_help();
+        help_prefixes();
+        topic_list();
         maps();
         resource_limit();
         plain_output();

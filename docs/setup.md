@@ -172,12 +172,18 @@ The console starts in the first room in pack order with a supported path to
 another room and back. If no such pair exists, it starts in the first room.
 This is an exploration aid, not the original character starting location.
 
-* `look` or `l` repeats the room description. `exits` lists supported directions.
+* Press Enter for the room name and exits. `look` or `l` shows the full room.
+  `look north` or `l n` inspects an accessible neighbor without moving.
+* `brief` hides descriptions when moving. `verbose` restores them (the default).
+  The setting lasts for the session. `exits` lists supported directions.
 * Type a direction in full or use `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`,
   `u` or `d`. Commands ignore ASCII case. Lines over 256 bytes are discarded.
-* `help` lists commands and topic IDs. `help ID` reads a topic. `map` displays
-  the current room's bundled map if present. The console limits each body to
-  64 KiB. Some topics describe gameplay that NextMUD does not implement yet.
+* `help` opens the pack's menu. `help topics` lists console commands and
+  unambiguous keywords. To open a page, type `help look` or use another
+  keyword, a unique prefix or a resource ID. Without a menu, `help` lists
+  commands and IDs. Some pages describe gameplay not yet implemented.
+* `map` displays the room's bundled map if present. The console limits each
+  help or map body to 64 KiB.
 * `quit` or end of input closes the session. There is no network, account or
   save file. Restart to return to the entry point.
 

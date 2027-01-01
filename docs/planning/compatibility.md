@@ -218,6 +218,13 @@ parameters, as well as every other type. This is a conservative offline rule,
 not proof of player permissions. A blocked direction does not reveal whether
 there is a hidden, locked or otherwise unsupported exit.
 
+**Room views.** Help bodies 20 and 38 describe directional inspection, room
+verbosity and prompt modes. NextMUD starts in `verbose` and applies `brief`
+only to arrivals. Enter requests a short refresh in either mode. Explicit
+`look` requests the full view. Directional inspection uses the same exit
+checks as movement but does not move the player. These are console defaults,
+not a full implementation of character preferences or prompt modes.
+
 **Static evidence.** The room display code in `WCCMMUD.DLL` associates the
 name at `0x105` with ANSI SGR `1;36` and description lines at `0x13A` with
 `0;37;40`. The exit list uses a palette entry for `0;32`. Some movement
@@ -319,6 +326,18 @@ unclosed bodies and duplicate keys. Require 1–65,536 bodies per message file t
 bound index memory even for empty bodies. Ignore metadata outside bodies. Keep the
 81 configuration entries in `WCCMMUD.MSG` out of the pack; `MESG` comes from
 the database, not a `.MSG` file.
+
+**Help lookup.** The stock `HELP` section has a menu (`HL1B0`), 131 keyword
+records (`HL1T` prefix), 131 other bodies (`HL1B` prefix) and one other ID.
+128 keyword records have a body with the same suffix. The console pairs only
+matching suffixes. It does not infer links from neighboring records.
+
+Direct resource IDs take precedence. `help topics` lists unambiguous keywords.
+An exact keyword takes precedence over longer matches. Otherwise a prefix must
+identify just one body. The index uses space-separated printable ASCII, folded
+without regard to case. It skips nonprintable lists and declines to build a
+partial index if a paired list exceeds 128 bytes or the combined lists exceed
+64 KiB. Help uses the resource renderer, not screen-clearing or paging commands.
 
 Require flat resource ZIPs with the indicated extensions. Use the entire member
 or map as the value. Never overlay a separate archive or open a path supplied
