@@ -5,6 +5,7 @@
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 
@@ -278,17 +279,22 @@ void search_misses() {
     }
 }
 
-nextmud::World passage() {
+nextmud::World passage(std::pair<std::size_t, std::size_t> slots = {2, 3}) {
+    const auto [out, back] = slots;
     auto world = school();
     auto& race = world.definitions.at({Kind::race, 7}).image;
     test_data::put16(race, 74, 89); // Perception 115: even a roll of 99 succeeds.
     auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
-    test_data::put32(pond, 0x338 + 2 * 4, 3);
-    test_data::put32(pond, 0x374 + 2 * 4, 2);
+    test_data::put32(pond, 0x338 + out * 4, 3);
+    test_data::put16(pond, 0x360 + out * 2, 6);
+    test_data::put32(pond, 0x374 + out * 4, 2);
+    // Replace any restrictions inherited from the trail's vertical exits.
+    test_data::put16(pond, 0x39c + out * 2, 0);
+    test_data::put32(pond, 0x3b0 + out * 4, 0);
     auto& cave = add_room(world, {1, 3}, "Cave");
-    test_data::put32(cave, 0x338 + 3 * 4, 1);
-    test_data::put16(cave, 0x360 + 3 * 2, 6);
-    test_data::put32(cave, 0x374 + 3 * 4, 2);
+    test_data::put32(cave, 0x338 + back * 4, 1);
+    test_data::put16(cave, 0x360 + back * 2, 6);
+    test_data::put32(cave, 0x374 + back * 4, 2);
     return world;
 }
 
@@ -317,7 +323,7 @@ void discover_exit() {
     Explorer scout(pack, trainee);
     Explorer other(pack, trainee);
     const auto hidden = "Exits: north, northeast\n";
-    const auto visible = "Exits: north, east, northeast\n";
+    const auto visible = "Exits: north, secret passage East, northeast\n";
     if (render(scout.command("exits"), false) != hidden || scout.command("e").event != Event::blocked ||
         scout.command("l e").event != Event::blocked ||
         render(scout.command("sea e"), true) != "You discover an exit to the east.\n" ||
@@ -335,6 +341,26 @@ void discover_exit() {
     }
 }
 
+void passage_labels() {
+    const Pack pack(encode_pack(passage({1, 0}))); // South, then north.
+    Explorer scout(pack, trainee);
+    if (scout.command("sea s").event != Event::discovered ||
+        render(scout.command("l"), true) != "\x1b[1;36mPond\x1b[0m\n"
+                                           "\x1b[0;32mExits: north, secret passage south, northeast\x1b[0m\n" ||
+        render(scout.command("s"), false) != "Cave\nExits: none\n" ||
+        scout.command("sea n").event != Event::discovered ||
+        render(scout.command("exits"), false) != "Exits: Secret passage north\n") {
+        throw std::runtime_error("label discovered exits by passage direction, not destination title");
+    }
+    const Pack vertical(encode_pack(passage({9, 8}))); // Down, then up.
+    Explorer climber(vertical, trainee);
+    if (climber.command("sea d").event != Event::discovered ||
+        render(climber.command("exits"), false) != "Exits: north, northeast, secret passage below\n" ||
+        climber.command("d").name != "Cave") {
+        throw std::runtime_error("a passage below still uses the down command");
+    }
+}
+
 void passage_round_trip() {
     const Pack pack(encode_pack(passage()));
     Explorer scout(pack, trainee);
@@ -342,9 +368,10 @@ void passage_round_trip() {
     std::ostringstream output;
     run_console(scout, input, output, false);
     if (output.str() != "Pond\nExits: north, northeast\n> You cannot go that way.\n"
-                        "> You discover an exit to the east.\n> Exits: north, east, northeast\n"
+                        "> You discover an exit to the east.\n> Exits: north, secret passage East, northeast\n"
                         "> Cave\nExits: none\n> You cannot go that way.\n"
-                        "> You discover an exit to the west.\n> Pond\nExits: north, east, northeast\n> Goodbye.\n" ||
+                        "> You discover an exit to the west.\n> Pond\n"
+                        "Exits: north, secret passage East, northeast\n> Goodbye.\n" ||
         scout.location() != start) {
         throw std::runtime_error("each hidden side needs its own search; discoveries survive a return trip");
     }
@@ -414,7 +441,8 @@ void search_practice() {
         scout.location() != RoomId{1, 2} || render(scout.command("l"), false) != "Ridge\nExits: south\n" ||
         render(scout.command("sea u"), false) != "You discover an exit above you.\n" ||
         scout.command("up").name != "Cache" || scout.command("dow").name != "Ridge" ||
-        scout.command("s").name != "Pond" || render(scout.command("l n"), false) != "Ridge\nExits: south, up\n") {
+        scout.command("s").name != "Pond" ||
+        render(scout.command("l n"), false) != "Ridge\nExits: south, secret passage above\n") {
         throw std::runtime_error("search practice selects a separate start without disclosing the direction");
     }
 }
@@ -881,6 +909,7 @@ int main() {
         opening_a_pair();
         search_misses();
         perception_rolls();
+        passage_labels();
         discover_exit();
         passage_round_trip();
         restricted_searches();
