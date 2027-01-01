@@ -1,4 +1,10 @@
-﻿# 📘 NextMUD
+﻿<h1 align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/01-Marks/dark/logo.svg">
+    <source media="(prefers-color-scheme: light)" srcset="brand/01-Marks/light/logo.svg">
+    <img src="brand/01-Marks/light/logo.svg" alt="NextMUD" width="340">
+  </picture>
+</h1>
 
 [https://kyaulabs.com/](https://kyaulabs.com/)
 
