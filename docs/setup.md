@@ -110,19 +110,27 @@ extracted directory. The directory must contain `WCCMMUD.Z` at its root. Use
 real paths, not symlinks. Do not pass the inner file itself.
 
 ```sh
-./build/nextmud --import ./local/WCCNT8PJ.ZIP --check-records
-./build/nextmud --import /path/to/extracted-directory --check-records
+./build/nextmud --import ./local/WCCNT8PJ.ZIP --check-world
+./build/nextmud --import /path/to/extracted-directory --check-world
 ```
 
-`--check-records` checks the archives, reads the [eleven databases](planning/compatibility.md#finding-records)
-and reports each record count. It checks the page layouts, occupied slots,
-variable text fragments and character field boundaries. It does **not** check
-keys or references, compare or apply updates, or write a world pack.
+`--check-world` reads the [eleven databases](planning/compatibility.md#finding-records),
+checks the resources and resolves room exits and references. It applies matching
+stock updates once in sequence **in memory**. A changed image or conflicting
+text prefix fails the check. A matching short prefix keeps the complete source
+text. No mode runs installer code, extracts files to disk or touches saves.
 
-To check only the [archive layers](planning/compatibility.md#selecting-the-source),
-replace `--check-records` with `--check-archives`. This checks selected stream
-lengths and ZIP CRCs and reports the file count and byte total. Neither mode
-runs installer code, writes extracted files or touches saves.
+Missing maps and unresolved text links produce warnings on standard error, not
+substitutions. The [stock baseline](planning/execution-order.md#phase-1-world-pack-import-and-verification)
+has 230 rooms with unavailable maps and four unresolved links. Broken exits are
+errors. Keep diagnostics containing source keys private.
+
+To isolate a failure, replace `--check-world` with one of these options:
+
+* `--check-records` checks archive and database structure, including variable
+  text and character field boundaries, without processing updates or references.
+* `--check-archives` checks only the [archive layers](planning/compatibility.md#selecting-the-source),
+  including selected stream lengths and ZIP CRCs.
 
 Exit status `0` means the selected checks passed. Status `1` indicates an input
 or read failure and `2` indicates incorrect arguments. The planned `--output`

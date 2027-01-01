@@ -7,7 +7,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(ZLIB REQUIRED)
 add_library(nextmud_import STATIC
-    src/installshield.cpp src/dcl.cpp src/zip.cpp src/sources.cpp src/btrieve.cpp)
+    src/installshield.cpp src/dcl.cpp src/zip.cpp src/sources.cpp src/btrieve.cpp src/world.cpp)
 target_link_libraries(nextmud_import PRIVATE ZLIB::ZLIB)
 target_include_directories(nextmud_import PUBLIC src)
 
@@ -37,4 +37,8 @@ if(BUILD_TESTING)
     add_executable(btrieve_tests tests/btrieve.cpp)
     target_link_libraries(btrieve_tests PRIVATE nextmud_import)
     add_test(NAME btrieve COMMAND btrieve_tests)
+
+    add_executable(world_tests tests/world.cpp)
+    target_link_libraries(world_tests PRIVATE nextmud_import)
+    add_test(NAME world COMMAND world_tests)
 endif()

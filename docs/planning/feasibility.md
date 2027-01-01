@@ -9,7 +9,8 @@ rules that are not fully described by those records.
 
 See the [development plan](execution-order.md) for phases 0–8, estimates and
 acceptance checks. This study distinguishes observations from proposed design.
-No complete import, world load, gameplay comparison or capacity benchmark has run.
+The [world check](../setup.md#check-an-installation) runs in memory. No pack
+load, gameplay comparison or capacity benchmark has run.
 
 ## Installation media
 

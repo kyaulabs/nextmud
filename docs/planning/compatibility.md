@@ -257,6 +257,12 @@ or infer missing content. This preservation rule is a NextMUD decision, not an
 observation of the old server. Treat [other merge rules](https://jnfisher.github.io/silvermere/docs/import#patches-wccupdatdat)
 as hypotheses until verified; byte equality alone cannot rule out side effects.
 
+The [world reader](../../src/world.cpp) requires all eleven root databases to
+be populated. It indexes raw images by type and logical key, then moves each
+matched image into the result once. Only after a match does it clear bytes
+after each field terminator, retaining the fixed offsets for room checks.
+The narrower `--check-records` command checks structure only.
+
 ## Resources
 
 **Observed.** The following eight root streams also decoded with uncoded DCL
@@ -280,7 +286,8 @@ by name and bytes to files in the separate `HSE_FILES.ZIP`.
 uppercase ASCII letters or digits, one space and `{`. Take the bytes inside
 the balanced braces, preserving inner braces. One `WCCTEXT.MSG` body reaches
 depth two; splitting at the first `}` would truncate it. Reject deeper nesting,
-unclosed bodies and duplicate keys. Ignore metadata outside bodies. Keep the
+unclosed bodies and duplicate keys. Require 1–65,536 bodies per message file to
+bound index memory even for empty bodies. Ignore metadata outside bodies. Keep the
 81 configuration entries in `WCCMMUD.MSG` out of the pack; `MESG` comes from
 the database, not a `.MSG` file.
 
