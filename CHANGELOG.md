@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.2.0) [0.2.0](https://github.com/kyaulabs/nextmud/compare/v0.1.1...v0.2.0) - (2027-01-01)
+
+### 🔮 Misc
+
+- [Brand] Use Wyrm red across both dragon themes ([0ed60a4](https://github.com/kyaulabs/nextmud/commit/0ed60a447ea297d79592ed90eb96989ea0985749bbcc6a8576c468d540b51165))
+
+### 🚀 Features
+
+- [Import] Index InstallShield streams by directory and filename ([d12b482](https://github.com/kyaulabs/nextmud/commit/d12b48265cf89459cfecec13c8ec22cc5bc2efa39270e82c10eb8e443bcbd9ac))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.1.1) [0.1.1](https://github.com/kyaulabs/nextmud/compare/v0.1.0...v0.1.1) - (2027-01-01)
 
 ### 📝 Documentation
