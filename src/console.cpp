@@ -141,9 +141,28 @@ std::string render(const Reply& reply, bool color) {
                 out += "Topics:";
             }
             out += i % 8 == 0 ? '\n' : ' ';
-            out += reply.lines[i]; // Validated IDs or printable ASCII help keywords.
+            out += reply.lines[i]; // Validated resource IDs.
         }
         return reply.lines.empty() ? out : out + '\n';
+    case Event::topics: {
+        out = "Available help topics:\n";
+        std::size_t column = 0;
+        for (std::size_t i = 0; i < reply.lines.size(); ++i) {
+            const auto& heading = reply.lines[i]; // Printable ASCII, one column per byte.
+            if (column && column + 2 + heading.size() > 78) {
+                out += '\n';
+                column = 0;
+            }
+            if (column) {
+                out += ' ';
+                ++column;
+            }
+            out += heading;
+            out += i + 1 == reply.lines.size() ? '.' : ',';
+            column += heading.size() + 1;
+        }
+        return out + '\n';
+    }
     case Event::resource:
         return display(std::string(reply.body.begin(), reply.body.end()), color);
     case Event::blocked:

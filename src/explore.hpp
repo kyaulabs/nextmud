@@ -5,7 +5,7 @@
 
 namespace nextmud {
 
-enum class Event { room, exits, brief, verbose, blocked, help, resource, unavailable, quit, unknown };
+enum class Event { room, exits, brief, verbose, blocked, help, topics, resource, unavailable, quit, unknown };
 
 struct Reply {
     Event event;

@@ -228,13 +228,30 @@ void topic_list() {
     auto world = guide();
     world.help["HL1T4"] = {27, '[', '2', 'J'};
     world.help["HL1B4"] = {'x'};
+    world.help["HL1T10"] = {'T', 'r', 'a', 'i', 'l', ' ', 'x'};
+    world.help["HL1T9999"] = {'A', 'i', 'd', ' ', '?'};
     const Pack pack(encode_pack(world));
     Explorer player(pack, start);
     const auto list = player.command("help topics");
-    if (list.event != Event::help ||
-        list.lines != std::vector<std::string>{"ROUTES", "TRAIL", "TRAILHEAD", "TRAILS", "WALK"} ||
-        render(list, true).find('\x1b') != std::string::npos) {
-        throw std::runtime_error("list only safe, unambiguous keywords with matching pages");
+    if (list.lines != std::vector<std::string>{"", "Trailhead", "Trail", "Lost", "Trail", "Aid ?"} ||
+        render(list, true).find('\x1b') != std::string::npos ||
+        player.command("help lost").event != Event::unavailable ||
+        render(player.command("help walk"), false) != "a\n") {
+        throw std::runtime_error("list safe headings in numeric order, independently of alias lookup");
+    }
+}
+
+void topic_layout() {
+    auto world = trail();
+    world.help["HL1T1"] = Bytes(70, 'a');
+    world.help["HL1T2"] = {'R', 'i', 'd', 'g', 'e'};
+    world.help["HL1T3"] = {'L', 'a', 'k', 'e'};
+    const Pack pack(encode_pack(world));
+    Explorer player(pack, start);
+    const auto list = player.command("HELP TOPICS");
+    const auto expected = "Available help topics:\n" + std::string(70, 'a') + ", Ridge,\nLake.\n";
+    if (render(list, false) != expected || render(list, true) != expected) {
+        throw std::runtime_error("wrap the comma-separated list at 78 columns including punctuation");
     }
 }
 
@@ -381,6 +398,7 @@ int main() {
         named_help();
         help_prefixes();
         topic_list();
+        topic_layout();
         maps();
         resource_limit();
         plain_output();

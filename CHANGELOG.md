@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.9.1) [0.9.1](https://github.com/kyaulabs/nextmud/compare/v0.9.0...v0.9.1) - (2027-01-01)
+
+### 🐛 Bug Fixes
+
+- [Console] List help headings in numeric topic order ([1193656](https://github.com/kyaulabs/nextmud/commit/1193656b1728fa024a4ebc0b910a6fb320a369079dbb69a014828ca8362dd038))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.9.0) [0.9.0](https://github.com/kyaulabs/nextmud/compare/v0.8.0...v0.9.0) - (2027-01-01)
 
 ### 🚀 Features
