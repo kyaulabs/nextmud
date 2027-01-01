@@ -5,8 +5,8 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Phase 0 is in progress.** The [compatibility specification](compatibility.md)
-records the first read-only scan, the draft pack format and the remaining checks.
+**Next: Phase 1, step 1.** The [Phase 0 specification](compatibility.md) covers
+the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
 No engine, CLI or load test exists yet. Commands below are proposed interfaces.
 
@@ -35,8 +35,9 @@ Complete each phase's acceptance checks and review the result before relying on
 it in the next phase. Record the version, evidence, failures and remaining gaps.
 Keep classic behavior as the baseline; record intentional differences separately.
 [Release each verified milestone](../releasing.md) automatically, starting with
-`v0.1.0` for the compatibility baseline and brand pack. A milestone can deliver
-part of a phase without claiming the whole phase is complete.
+`v0.1.0` for the compatibility baseline and brand pack. Use SemVer and mark all
+`0.x` milestones as GitHub pre-releases until the project is complete at `1.0.0`.
+A milestone can deliver part of a phase without claiming the whole phase is complete.
 
 Use synthetic data in public tests. Keep authorized installation media, private
 transcripts, accounts and generated game content out of the repository.
@@ -71,6 +72,14 @@ ctest --test-dir build --output-on-failure
 planned test. The specification lists unknowns, unsupported inputs and permission
 boundaries. Unresolved rights do not become assumptions of permission.
 
+**Offline result (1.11p-WG3NT):** The read-only scan matched all 38,754
+updates to distinct definitions, checked [fixed fields](compatibility.md#fixed-fields)
+and [resources](compatibility.md#resources), and identified four unresolved text
+links and 230 rooms without a bundled map. The [acceptance cases](compatibility.md#acceptance-cases)
+cover these inputs and a synthetic pack checksum vector. Runtime comparisons,
+content-hosting rights and the SHA-256 provider remain open. None is required
+for the first synthetic archive test.
+
 ## Phase 1: World pack import and verification
 
 1. Add the native build and test target. Start with a small synthetic archive
@@ -96,9 +105,11 @@ boundaries. Unresolved rights do not become assumptions of permission.
 
 **Acceptance:** Import an authorized copy and report the [baseline counts](feasibility.md#installation-media),
 including 26,720 rooms and 38,754 numbered updates. Resolve 62,352 exit targets
-and report 110 preserved short text updates. Verify the pack without the source
-files present. Compare indexed lookups, representative fields and update effects
-against expected values. Equivalent ZIP and directory inputs must produce
+and report 110 preserved short text updates. Check 264 help bodies, 10 UI bodies,
+one ANSI map and 88 descriptions. Report unresolved text links and missing maps
+separately from broken exits. Verify the pack without the source files present.
+Compare indexed lookups, representative fields and update effects against
+expected values. Equivalent ZIP and directory inputs must produce
 byte-identical packs. Neither command changes the originals or writes live state.
 
 An interrupted or failed import leaves any previous pack intact. Verification
