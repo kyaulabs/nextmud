@@ -5,11 +5,11 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 1, step 3.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 1, step 4.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
-The [archive check](../setup.md#check-an-installation) runs now. Database decoding,
-pack publication, gameplay and the load test are still planned.
+The [archive and record checks](../setup.md#check-an-installation) run now.
+Update processing, pack publication, gameplay and the load test are still planned.
 
 | Phase | Deliverable | Estimated effort |
 | --- | --- | ---: |
@@ -93,8 +93,12 @@ for the first synthetic archive test.
    replacing the nested archives with their members. Synthetic ZIP and directory
    inputs returned identical bytes. No installer ran and the source ZIP checksum
    was unchanged.
-3. Read the required Btrieve 5.x and 6.x page layouts, select the active control
-   record and follow variable-length records. Decode Worldgroup fields explicitly.
+3. **Complete for the stock database layouts.** `--check-records` reads Btrieve
+   5.x and 6.x pages, selects active copies, follows text fragments and checks
+   bounded NT character fields. The native reader matched all eleven [baseline counts](feasibility.md#installation-media),
+   including 26,720 rooms and 3,467 text records. A separate read-only comparison
+   matched all 38,754 update images or prefixes and confirmed 110 short texts.
+   The command does not yet compare or apply updates.
 4. Decode world definitions, messages, ANSI and supplementary descriptions.
    Apply updates once in sequence during import. Follow the [short text policy](compatibility.md#updates-and-text):
    preserve and report matching incomplete text; reject a conflicting prefix.
