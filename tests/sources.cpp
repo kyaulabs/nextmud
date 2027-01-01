@@ -2,6 +2,7 @@
 #include "btrieve_fixture.hpp"
 #include "installshield_fixture.hpp"
 #include "zip_fixture.hpp"
+#include "world_fixture.hpp"
 
 #include <zlib.h>
 
@@ -157,6 +158,37 @@ void checks_records(const fs::path& root) {
     }
 }
 
+void checks_world(const fs::path& root) {
+    const auto dir = root / "world";
+    fs::create_directory(dir);
+    const auto files = test_data::world_files();
+    auto members = fixture();
+    for (auto& member : members) {
+        if (member.is_template || member.name.ends_with(".ZIP") || member.name == "unrelated.exe") {
+            continue;
+        }
+        member.content = files.at(member.name == "wccitem2.vir" ? "WCCITEM2.VIR" : member.name);
+    }
+    const auto inner = test_data::installshield(members);
+    save(dir / "WCCMMUD.Z", inner);
+    const auto size = static_cast<std::uint32_t>(inner.size());
+    const auto crc = static_cast<std::uint32_t>(crc32(0, inner.data(), size));
+    const auto outer = root / "world.zip";
+    save(outer, zip({{"WCCMMUD.Z", inner, size, crc}}));
+    if (run(dir, "--check-world") != 0 || run(outer, "--check-world") != 0) {
+        throw std::runtime_error("expected both world sources to pass");
+    }
+    for (auto& member : members) {
+        if (member.name == "WCCUPDA2.DAT") {
+            member.content[test_data::update_at(1) + 8 + 4] = 1;
+        }
+    }
+    save(dir / "WCCMMUD.Z", test_data::installshield(members));
+    if (run(dir, "--check-world") != 1 || run(dir, "--check-records") != 0) {
+        throw std::runtime_error("only the world check should reject changed update images");
+    }
+}
+
 void unsafe_sources(const fs::path& root) {
     const auto dir = root / "unsafe";
     fs::create_directory(dir);
@@ -197,6 +229,7 @@ int main() {
         TempDirectory root;
         reads_outer_zip(root.path);
         checks_records(root.path);
+        checks_world(root.path);
         unsafe_sources(root.path);
         resource_profile(root.path);
     } catch (const std::exception& error) {

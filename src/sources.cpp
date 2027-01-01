@@ -157,7 +157,7 @@ SourceFiles read_sources(const std::filesystem::path& source) {
     for (const auto name : {"WCCMMHLP.MSG", "WCCTEXT.MSG", "WCCMAP01.ANS"}) {
         files.emplace(name, read_member(name));
     }
-    for (const std::string type : {"BAN", "EMB", "HSE", "STA", "STO"}) {
+    for (const std::string type : description_types) {
         const auto name = "WCC" + type + ".ZIP";
         const auto nested = read_member(name);
         try {

@@ -18,8 +18,9 @@ NextMUD is a planned C++20 multiplayer engine for operator-supplied MajorMUD
 into an indexed, read-only world pack. The server will use the pack without
 Worldgroup, Btrieve or the original DLLs.
 
-**Status:** Phase 1. You can [check archives and database records](docs/setup.md#check-an-installation)
-without running the installer. NextMUD cannot yet apply updates, write a world pack or host a game.
+**Status:** Phase 1. You can [check a world](docs/setup.md#check-an-installation)
+in memory, including stock updates, resources and room exits. NextMUD cannot yet
+write a world pack or host a game.
 
 * [Quick Start](#quick-start)
 * [Included Files](#included-files)
@@ -43,8 +44,8 @@ from `origin/develop`.
 
 ## Included Files
 
-* `src/` reads ZIP, InstallShield and Btrieve data in memory without installing anything.
-* `tests/` builds synthetic archives and databases. No game files are needed.
+* `src/` reads ZIP, InstallShield and Btrieve data and checks the world without installing anything.
+* `tests/` builds synthetic archives, databases and world data. No game files are needed.
 * `docs/planning/` contains the feasibility study, development phases and acceptance checks.
 * The [brand pack](brand/README.md) includes artwork, terminal palettes and a standalone website demo.
 * `.editorconfig`, `.gitattributes` and `.gitignore` set portable editor and Git defaults.
