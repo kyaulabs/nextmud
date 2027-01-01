@@ -5,7 +5,7 @@
 
 namespace nextmud {
 
-enum class Event { room, exits, blocked, help, resource, unavailable, quit, unknown };
+enum class Event { room, exits, brief, verbose, blocked, help, resource, unavailable, quit, unknown };
 
 struct Reply {
     Event event;
@@ -30,6 +30,7 @@ private:
     const Pack& pack_;
     RoomId location_;
     Record room_;
+    bool brief_{};
 };
 
 } // namespace nextmud

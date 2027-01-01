@@ -130,15 +130,18 @@ std::string render(const Reply& reply, bool color) {
         line("\x1b[0;32m", exits);
         return out;
     }
+    case Event::brief: return "Brief mode enabled.\n";
+    case Event::verbose: return "Verbose mode enabled.\n";
     case Event::help:
-        out = "Commands: look (l), exits, map, help [topic], quit.\n"
+        out = "Commands: look [direction] (l), exits, map, help [topic], quit.\n"
+              "Room views: brief or verbose on arrival. Enter refreshes the short view.\n"
               "Movement: n s e w ne nw se sw u d, or a full direction.\n";
         for (std::size_t i = 0; i < reply.lines.size(); ++i) {
             if (i == 0) {
                 out += "Topics:";
             }
             out += i % 8 == 0 ? '\n' : ' ';
-            out += reply.lines[i]; // Pack validation limits topic IDs to ASCII letters and digits.
+            out += reply.lines[i]; // Validated IDs or printable ASCII help keywords.
         }
         return reply.lines.empty() ? out : out + '\n';
     case Event::resource:
