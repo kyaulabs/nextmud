@@ -100,23 +100,36 @@ std::string display(std::string_view input, bool color) {
 
 std::string render(const Reply& reply, bool color) {
     std::string out;
+    const auto line = [&](std::string_view foreground, std::string_view text) {
+        if (text.ends_with('\n')) {
+            text.remove_suffix(1);
+        }
+        if (color) {
+            out += foreground;
+        }
+        out += text;
+        if (color) {
+            out += "\x1b[0m";
+        }
+        out += '\n';
+    };
     switch (reply.event) {
     case Event::room:
-        out = reply.name.empty() ? "(Unnamed room)\n" : display(reply.name, false);
-        for (const auto& line : reply.lines) {
-            out += display(line, false);
+        // Strip pack controls before applying the console's own foregrounds.
+        line("\x1b[1;36m", reply.name.empty() ? "(Unnamed room)" : display(reply.name, false));
+        for (const auto& description : reply.lines) {
+            line("\x1b[0;37m", display(description, false));
         }
         [[fallthrough]];
-    case Event::exits:
-        out += "Exits:";
-        if (reply.exits.empty()) {
-            out += " none";
-        }
+    case Event::exits: {
+        std::string exits = reply.exits.empty() ? "Exits: none" : "Exits:";
         for (std::size_t i = 0; i < reply.exits.size(); ++i) {
-            out += i == 0 ? " " : ", ";
-            out += reply.exits[i];
+            exits += i == 0 ? " " : ", ";
+            exits += reply.exits[i];
         }
-        return out + '\n';
+        line("\x1b[0;32m", exits);
+        return out;
+    }
     case Event::help:
         out = "Commands: look (l), exits, map, help [topic], quit.\n"
               "Movement: n s e w ne nw se sw u d, or a full direction.\n";
@@ -130,7 +143,9 @@ std::string render(const Reply& reply, bool color) {
         return reply.lines.empty() ? out : out + '\n';
     case Event::resource:
         return display(std::string(reply.body.begin(), reply.body.end()), color);
-    case Event::blocked: return "You cannot go that way.\n";
+    case Event::blocked:
+        line("\x1b[1;31m", "You cannot go that way.");
+        return out;
     case Event::unavailable: return "Not available.\n";
     case Event::quit: return "Goodbye.\n";
     case Event::unknown: return "Unknown command. Type help.\n";

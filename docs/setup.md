@@ -183,8 +183,12 @@ This is an exploration aid, not the original character starting location.
 
 Only [plain exits and map changes](planning/compatibility.md#local-exploration)
 are available. Unsupported routes are omitted and give the same response as
-missing exits. Searches, doors and keys are not enabled. Set `NO_COLOR=1` to
-disable ANSI colors. Redirected output is plain UTF-8. Keep transcripts private.
+missing exits. Searches, doors and keys are not enabled.
+
+On a color terminal, room titles use bright cyan, descriptions light gray,
+exits green and blocked movement bright red. The terminal palette determines
+the shades. Set `NO_COLOR=1` to disable ANSI colors. Redirected output is plain
+UTF-8. Keep transcripts private.
 
 ## Optional Discord notifications
 
