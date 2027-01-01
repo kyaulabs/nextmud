@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.12.0) [0.12.0](https://github.com/kyaulabs/nextmud/compare/v0.11.0...v0.12.0) - (2027-01-01)
+
+### 🚀 Features
+
+- [Console] Search for hidden exits using perception ([3fbffd3](https://github.com/kyaulabs/nextmud/commit/3fbffd31464390e0411db93d9af475ebae886f06bb1f76063127428f34f22f73))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.11.0) [0.11.0](https://github.com/kyaulabs/nextmud/compare/v0.10.0...v0.11.0) - (2027-01-01)
 
 ### 🚀 Features
