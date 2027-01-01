@@ -18,7 +18,8 @@
 - Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md). Complete the Test Plan
   against the current head before approval. `kyau` signs and reviews;
   `kyaulabs-bot` opens and merges PRs after the required checks pass.
-- Automatically [release](docs/releasing.md) each verified milestone, starting
-  at `v0.1.0`. Promote through `develop` and `release/X.Y.Z` to `main`, publish
-  source and checksums from the signed tag, then back-merge to `develop`.
-  Never bypass protections or publish work in progress.
+- Automatically [release](docs/releasing.md) each verified milestone using SemVer.
+  Mark every `v0.Y.Z` as a GitHub pre-release, never Latest. Reserve `v1.0.0`
+  for the completed project. Promote through `develop` and `release/X.Y.Z` to
+  `main`, publish source and checksums from the signed tag, then back-merge to
+  `develop`. Never bypass protections or publish work in progress.

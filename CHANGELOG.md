@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.1.1) [0.1.1](https://github.com/kyaulabs/nextmud/compare/v0.1.0...v0.1.1) - (2027-01-01)
+
+### 📝 Documentation
+
+- Specify the offline NT import and milestone pre-releases ([abcff3e](https://github.com/kyaulabs/nextmud/commit/abcff3e7831df17a8060b98cf9738d3a466413e40e2e9907ace0d102041667b5))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.1.0) [0.1.0](https://github.com/kyaulabs/nextmud/commit/697c746e143f7d8c071b700ace5e7ed6aa453fa0b35ed0fe872d4fab0ccc0d82) - (2027-01-01)
 
 ### 👷 CI/CD
