@@ -276,6 +276,12 @@ The visibility and movement checks accept `4`, but directional look tests
 `0x8` instead. The background routine can restore `2`. The reset interval and
 random endpoint convention are unverified. Bare search follows an item path.
 
+The NT exit list uses a direction-specific label for a visible type 6 exit,
+not the destination room name. When parameter 4 is zero, the label identifies
+a secret passage and uses `above` and `below` for vertical exits. The north
+and east labels have distinct capitalization. A nonzero parameter 4 can
+reference a message; those exits remain unsupported.
+
 **Search policy.** Character sessions use the signed race and class modifiers
 and the same 0–99 roll as picking. Only accept type 6 with parameters
 `(2, 0, 0, 0)` between distinct rooms passing the door policy's spell checks.

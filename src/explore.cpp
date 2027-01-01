@@ -77,6 +77,20 @@ RoomId room_id(archive::Bytes image) {
     return {archive::u32(image, 0), archive::u32(image, 4)};
 }
 
+std::string passage_label(std::string_view direction) {
+    // The NT exit list has distinct capitalization for north and east.
+    std::string label = direction == "north" ? "Secret passage " : "secret passage ";
+    if (direction == "east") {
+        direction = "East";
+    } else if (direction == "up") {
+        direction = "above";
+    } else if (direction == "down") {
+        direction = "below";
+    }
+    label += direction;
+    return label;
+}
+
 bool simple_passage(const Exit& exit) {
     return exit.target.room && exit.type == 6 && exit.first == 2 && !exit.second && !exit.trailing_parameters;
 }
@@ -157,8 +171,10 @@ Reply Explorer::describe(archive::Bytes room, View view) const {
     Reply reply{view == View::exits ? Event::exits : Event::room};
     for (std::size_t i = 0; i < std::size(directions); ++i) {
         const auto exit = room_exit(room, i);
-        if (traversable(exit) || discoveries_.contains({room_id(room), i})) {
+        if (traversable(exit)) {
             reply.exits.emplace_back(directions[i].name);
+        } else if (discoveries_.contains({room_id(room), i})) {
+            reply.exits.push_back(passage_label(directions[i].name));
         } else if (character_) {
             if (const auto key = paired_door(pack_, room, i, exit)) {
                 const auto label = state(*key) == Door::open ? "open door " : "closed door ";
