@@ -1,53 +1,21 @@
 #include "installshield.hpp"
+#include "archive_bytes.hpp"
 
 #include <algorithm>
 #include <cstddef>
 #include <set>
 #include <stdexcept>
-#include <utility>
 #include <vector>
 
 namespace nextmud {
 namespace {
 
-using Bytes = std::span<const std::uint8_t>;
+using archive::Bytes;
+using archive::component;
+using archive::slice;
+using archive::u16;
+using archive::u32;
 constexpr std::size_t header_size = 59;
-constexpr std::size_t max_file_size = std::size_t{128} * 1024 * 1024;
-constexpr unsigned max_entries = 1024;
-
-Bytes slice(Bytes bytes, std::size_t offset, std::size_t size) {
-    if (offset > bytes.size() || size > bytes.size() - offset) {
-        throw std::runtime_error("WCCMMUD.Z: range outside archive or table");
-    }
-    return bytes.subspan(offset, size);
-}
-
-std::uint16_t u16(Bytes bytes, std::size_t offset) {
-    const auto field = slice(bytes, offset, 2);
-    return static_cast<std::uint16_t>(field[0] | (unsigned{field[1]} << 8u));
-}
-
-std::uint32_t u32(Bytes bytes, std::size_t offset) {
-    return u16(bytes, offset) | (std::uint32_t{u16(bytes, offset + 2)} << 16u);
-}
-
-std::string component(Bytes bytes) {
-    if (bytes.empty() || bytes.size() > 255 || bytes.front() == '.') {
-        throw std::runtime_error("WCCMMUD.Z: unsafe path component");
-    }
-    std::string name;
-    for (auto byte : bytes) {
-        if (byte >= 'a' && byte <= 'z') {
-            byte -= 'a' - 'A';
-        }
-        if (!(byte >= 'A' && byte <= 'Z') && !(byte >= '0' && byte <= '9') &&
-            byte != '_' && byte != '-' && byte != '.') {
-            throw std::runtime_error("WCCMMUD.Z: unsafe path component");
-        }
-        name.push_back(static_cast<char>(byte));
-    }
-    return name;
-}
 
 } // namespace
 
@@ -62,7 +30,7 @@ ArchiveIndex index_installshield(Bytes archive) {
         throw std::runtime_error("WCCMMUD.Z: header entry count exceeds limit");
     }
 
-    std::vector<std::pair<std::size_t, std::size_t>> ranges{{0, header_size}};
+    nextmud::archive::Ranges ranges{{0, header_size}};
     auto region = [&](std::size_t offset, std::size_t size) {
         const auto bytes = slice(archive, offset, size);
         ranges.emplace_back(offset, offset + size);
@@ -118,13 +86,7 @@ ArchiveIndex index_installshield(Bytes archive) {
         throw std::runtime_error("WCCMMUD.Z: table counts disagree");
     }
 
-    std::ranges::sort(ranges);
-    for (std::size_t i = 1; i < ranges.size(); ++i) {
-        if (ranges[i].first < ranges[i - 1].second) {
-            throw std::runtime_error("WCCMMUD.Z: overlapping regions at byte " +
-                                     std::to_string(ranges[i].first));
-        }
-    }
+    nextmud::archive::check_disjoint(ranges);
     return index;
 }
 

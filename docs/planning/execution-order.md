@@ -5,10 +5,11 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Phase 1, step 2 is in progress.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 1, step 3.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
-The native tests run now. The CLI, engine and load test are still planned.
+The [archive check](../setup.md#check-an-installation) runs now. Database decoding,
+pack publication, gameplay and the load test are still planned.
 
 | Phase | Deliverable | Estimated effort |
 | --- | --- | ---: |
@@ -85,10 +86,13 @@ for the first synthetic archive test.
    synthetic `.Z` with a populated database and a same-named empty template
    in both entry orders. The [indexer](../../src/installshield.cpp) also found
    all 90 distinct paths in the 1.11p-WG3NT `.Z` during a local read-only check.
-2. **In progress.** InstallShield metadata and stream ranges are checked. Next,
-   accept an extracted directory or ZIP only through `--import`. Add DEFLATE,
-   PKWARE DCL and nested resource archives. Bound input sizes, decompression
-   and offsets. Never execute installer code.
+2. **Complete for the stock archive profile.** `--import` with `--check-archives`
+   accepts the outer ZIP or its extracted directory. The native check decoded
+   19 InstallShield DCL streams and 88 files from five nested ZIPs on the local
+   1.11p-WG3NT input. It returned 102 files (149,329,429 bytes) in memory after
+   replacing the nested archives with their members. Synthetic ZIP and directory
+   inputs returned identical bytes. No installer ran and the source ZIP checksum
+   was unchanged.
 3. Read the required Btrieve 5.x and 6.x page layouts, select the active control
    record and follow variable-length records. Decode Worldgroup fields explicitly.
 4. Decode world definitions, messages, ANSI and supplementary descriptions.
@@ -99,6 +103,8 @@ for the first synthetic archive test.
    from corruption; never silently repair the source.
 6. Build indexes by original key and write a temporary pack. Verify it with the
    same reader used by `--verify` and gameplay, then publish it atomically.
+
+Planned commands after step 6:
 
 ```sh
 ./nextmud --import ./local/WCCNT8PJ.ZIP --output ./content/world.pack

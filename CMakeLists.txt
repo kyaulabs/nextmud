@@ -5,12 +5,31 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_library(nextmud_import STATIC src/installshield.cpp)
+find_package(ZLIB REQUIRED)
+add_library(nextmud_import STATIC src/installshield.cpp src/dcl.cpp src/zip.cpp src/sources.cpp)
+target_link_libraries(nextmud_import PRIVATE ZLIB::ZLIB)
 target_include_directories(nextmud_import PUBLIC src)
+
+add_executable(nextmud src/main.cpp)
+target_link_libraries(nextmud PRIVATE nextmud_import)
 
 include(CTest)
 if(BUILD_TESTING)
     add_executable(archive_tests tests/installshield.cpp)
     target_link_libraries(archive_tests PRIVATE nextmud_import)
     add_test(NAME installshield COMMAND archive_tests)
+
+    add_executable(dcl_tests tests/dcl.cpp)
+    target_link_libraries(dcl_tests PRIVATE nextmud_import)
+    add_test(NAME dcl COMMAND dcl_tests)
+
+    add_executable(zip_tests tests/zip.cpp)
+    target_link_libraries(zip_tests PRIVATE nextmud_import)
+    add_test(NAME zip COMMAND zip_tests)
+
+    add_executable(source_tests tests/sources.cpp)
+    target_link_libraries(source_tests PRIVATE nextmud_import ZLIB::ZLIB)
+    add_dependencies(source_tests nextmud)
+    target_compile_definitions(source_tests PRIVATE NEXTMUD_EXE="$<TARGET_FILE:nextmud>")
+    add_test(NAME sources COMMAND source_tests)
 endif()
