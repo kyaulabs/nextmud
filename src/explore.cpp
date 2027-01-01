@@ -126,6 +126,8 @@ Reply help_topic(const Pack& pack, std::string query) {
     const bool listing = query == "TOPICS";
     std::multimap<unsigned, std::string> headings;
     Topics topics;
+    std::string heading_body;
+    unsigned heading_number{};
     std::size_t remaining = 65'536;
     for (const auto& key : keys) {
         if (!key.starts_with("HL1T")) {
@@ -146,13 +148,19 @@ Reply help_topic(const Pack& pack, std::string query) {
         const std::string words(names->begin(), names->end());
         if (!listing) {
             add_aliases(topics, words, body);
-            continue;
         }
         // The pack sorts keys lexically. Order by number, retaining suffix order within a number.
         unsigned number{};
         const auto parsed = std::from_chars(key.data() + 4, key.data() + key.size(), number);
-        if (parsed.ec == std::errc{} && !words.empty()) {
-            headings.emplace(number, key == "HL1T9999" ? words : words.substr(0, words.find(' ')));
+        if (parsed.ec != std::errc{} || words.empty()) {
+            continue;
+        }
+        const auto heading = key == "HL1T9999" ? words : words.substr(0, words.find(' '));
+        if (listing) {
+            headings.emplace(number, heading);
+        } else if (fold_ascii(heading) == query && (heading_body.empty() || number < heading_number)) {
+            heading_body = body;
+            heading_number = number;
         }
     }
     if (listing) {
@@ -163,10 +171,14 @@ Reply help_topic(const Pack& pack, std::string query) {
         return reply;
     }
     auto match = topics.lower_bound(query);
-    if (match == topics.end() || !match->first.starts_with(query) || match->second.empty()) {
+    if (match == topics.end() || !match->first.starts_with(query)) {
         return {Event::unavailable};
     }
-    const auto& body = match->second;
+    // A display label can contain several words. Only disambiguate an exact keyword.
+    const auto& body = match->first == query && !heading_body.empty() ? heading_body : match->second;
+    if (body.empty()) {
+        return {Event::unavailable};
+    }
     if (match->first != query) {
         for (++match; match != topics.end() && match->first.starts_with(query); ++match) {
             if (match->second != body) {

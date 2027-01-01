@@ -338,11 +338,13 @@ space-delimited field in its original case and the full `HL1T9999` label.
 This preserves repeated names, a blank first field and unpaired titles. The
 console wraps the comma-separated list between headings at 78 columns.
 
-**Lookup policy.** Direct IDs take precedence, then exact keywords. Otherwise
-a prefix must identify just one body. Lookup folds ASCII case and uses all
-keywords from paired records, even those not shown in the list. Both operations
-skip nonprintable lists and reject partial indexes if a list exceeds 128 bytes
-or the combined lists exceed 64 KiB. The renderer filters screen controls.
+**Lookup policy.** Direct IDs take precedence. For an exact keyword shared by
+several pages, the first matching heading in topic order with a paired body
+wins. A shared keyword with no matching heading remains ambiguous. Prefixes
+must identify one body across all aliases, even those not shown in the list.
+Lookup folds ASCII case. Both listing and lookup skip nonprintable lists and
+reject partial indexes if a list exceeds 128 bytes or the combined lists exceed
+64 KiB. The renderer filters screen controls.
 
 Require flat resource ZIPs with the indicated extensions. Use the entire member
 or map as the value. Never overlay a separate archive or open a path supplied
