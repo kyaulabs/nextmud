@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.5.0) [0.5.0](https://github.com/kyaulabs/nextmud/compare/v0.4.0...v0.5.0) - (2027-01-01)
+
+### 🚀 Features
+
+- [Import] Check stock updates, resources and world references ([56c140b](https://github.com/kyaulabs/nextmud/commit/56c140b2d6cf6e77c294ea3cd6f635cd6fa218f01fccf557f7e2cdeb4d433195))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.4.0) [0.4.0](https://github.com/kyaulabs/nextmud/compare/v0.3.0...v0.4.0) - (2027-01-01)
 
 ### 🚀 Features

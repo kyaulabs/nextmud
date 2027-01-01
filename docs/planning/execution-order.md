@@ -5,11 +5,11 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 1, step 4.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 1, step 6.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
-The [archive and record checks](../setup.md#check-an-installation) run now.
-Update processing, pack publication, gameplay and the load test are still planned.
+The [world check](../setup.md#check-an-installation) runs in memory. Pack
+publication, standalone verification, gameplay and the load test are still planned.
 
 | Phase | Deliverable | Estimated effort |
 | --- | --- | ---: |
@@ -98,13 +98,17 @@ for the first synthetic archive test.
    bounded NT character fields. The native reader matched all eleven [baseline counts](feasibility.md#installation-media),
    including 26,720 rooms and 3,467 text records. A separate read-only comparison
    matched all 38,754 update images or prefixes and confirmed 110 short texts.
-   The command does not yet compare or apply updates.
-4. Decode world definitions, messages, ANSI and supplementary descriptions.
-   Apply updates once in sequence during import. Follow the [short text policy](compatibility.md#updates-and-text):
-   preserve and report matching incomplete text; reject a conflicting prefix.
-5. Validate keys and references. Report duplicate, missing, ambiguous, malformed
-   and unsupported records by file and location. Distinguish known stock anomalies
-   from corruption; never silently repair the source.
+   `--check-records` stops before update processing.
+4. **Complete for matching stock updates.** `--check-world` decoded all ten
+   definition types and applied 38,754 updates in sequence in memory. It kept
+   the full text for 110 [short updates](compatibility.md#updates-and-text) and
+   read 264 help bodies, 10 UI bodies, one ANSI map and 88 descriptions. A
+   changed image or conflicting prefix fails rather than guessing a merge rule.
+5. **Complete for the documented references.** The world check resolved 62,352
+   exits and all measured room references to shops, monsters, items, texts and
+   spells. It reported four unresolved text links and 230 rooms with unavailable
+   maps separately. Synthetic tests reject duplicate keys, missing parts and
+   broken cross-map exits, even when a same-number room exists locally.
 6. Build indexes by original key and write a temporary pack. Verify it with the
    same reader used by `--verify` and gameplay, then publish it atomically.
 
