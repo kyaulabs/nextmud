@@ -226,9 +226,11 @@ To practice searching instead of picking locks, add `--practice-search`:
 
 This starts you near a searchable passage without revealing its direction.
 If the pack has no suitable starting room, the console reports an error.
-Search a direction, then type `exits` to check the list. A discovery lets you
-walk through the passage but not look through it. If the return is hidden,
-search in the opposite direction. Discoveries last until you quit.
+After a successful search, type `look` or `exits`. The list marks the exit
+as a secret passage. Use the usual direction to enter it: `s` for south,
+`u` for above or `d` for below. You can walk through the passage but not look
+through it. If the return is hidden, search in the opposite direction.
+Discoveries last until you quit.
 
 Only [simple paired doors and passages](planning/compatibility.md#local-exploration)
 are supported. Other restricted routes stay hidden. Bare `search` (items),
