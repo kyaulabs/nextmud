@@ -1,6 +1,8 @@
 #pragma once
 
 #include "world.hpp"
+#include "import_limits.hpp"
+#include "room.hpp"
 
 #include <filesystem>
 #include <optional>
@@ -16,9 +18,12 @@ public:
     explicit Pack(std::vector<std::uint8_t> bytes);
     // Restore NT offsets with zero-filled field tails; offset identifies the packed row.
     [[nodiscard]] std::optional<Record> find(DefinitionKey key) const;
-    [[nodiscard]] std::optional<std::vector<std::uint8_t>> resource(std::string_view section,
-                                                                    std::string key) const;
+    // A missing or oversized resource yields nullopt without copying its body.
+    [[nodiscard]] std::optional<std::vector<std::uint8_t>> resource(
+        std::string_view section, std::string key, std::size_t limit = max_file_size) const;
     [[nodiscard]] const ReferenceReport& references() const { return references_; }
+    [[nodiscard]] RoomId room_id(std::size_t index) const;
+    [[nodiscard]] std::vector<std::string> help_topics() const;
     [[nodiscard]] std::string identity() const;
     [[nodiscard]] std::size_t count(std::string_view section) const;
 private:

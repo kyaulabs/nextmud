@@ -5,11 +5,12 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 2, local exploration.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 2, searches and doors.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
 [Import and standalone verification](../setup.md#import-and-verify-a-world-pack)
-work on the stock NT data. Gameplay and the load test are still planned.
+work on the stock NT data. The [local console](../setup.md#explore-a-world-pack)
+supports basic exploration. Multiplayer and the load test are still planned.
 
 | Phase | Deliverable | Estimated effort |
 | --- | --- | ---: |
@@ -138,11 +139,16 @@ useful diagnostic and a nonzero exit status.
 
 ## Phase 2: World exploration
 
-- Use the read-only [pack reader](../../src/pack.hpp) without source files or a second update pass.
-- Expose a local console using the same command processor planned for sessions.
-- Render room descriptions, exits, help, maps and prompts. Support CP437,
-  ANSI and UTF-8 output where appropriate.
-- Implement movement, searches, hidden exits, doors, keys and blocked paths.
+- **Complete.** `--pack <file> --console` starts from a verified v1 pack with
+  no source files or second update pass. Each [session](../../src/explore.hpp)
+  owns its position. Rendering is separate from command processing.
+- **Complete for basic exploration.** The console shows rooms, supported exits,
+  help, maps and prompts in UTF-8. Local checks exercised a return trip, all
+  264 help topics and the bundled map. The [synthetic transcript](../../tests/explore.cpp)
+  covers denied movement, ordinary travel and a round trip across maps.
+- **Pending.** Verify [movement restrictions](compatibility.md#local-exploration),
+  searches, hidden exits, doors and keys. Test discovery and door state on
+  synthetic worlds before enabling those actions on stock packs.
 
 **Acceptance:** A repeatable console transcript traverses linked rooms, discovers
 an exit, demonstrates both denied and successful movement and returns to the

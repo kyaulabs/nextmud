@@ -159,6 +159,33 @@ publisher. Keep packs, identities and private diagnostics out of Git and uploads
 For all modes, exit status `0` means success, including warnings. Status `1`
 indicates an input, verification or I/O failure and `2` means incorrect arguments.
 
+## Explore a world pack
+
+Use a UTF-8 terminal on Linux with glibc's CP437 `iconv` conversion available.
+The console opens a verified v1 pack, not the original ZIP:
+
+```sh
+./build/nextmud --pack ./content/world.pack --console
+```
+
+The console starts in the first room in pack order with a supported path to
+another room and back. If no such pair exists, it starts in the first room.
+This is an exploration aid, not the original character starting location.
+
+* `look` or `l` repeats the room description. `exits` lists supported directions.
+* Type a direction in full or use `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`,
+  `u` or `d`. Commands ignore ASCII case. Lines over 256 bytes are discarded.
+* `help` lists commands and topic IDs. `help ID` reads a topic. `map` displays
+  the current room's bundled map if present. The console limits each body to
+  64 KiB. Some topics describe gameplay that NextMUD does not implement yet.
+* `quit` or end of input closes the session. There is no network, account or
+  save file. Restart to return to the entry point.
+
+Only [plain exits and map changes](planning/compatibility.md#local-exploration)
+are available. Unsupported routes are omitted and give the same response as
+missing exits. Searches, doors and keys are not enabled. Set `NO_COLOR=1` to
+disable ANSI colors. Redirected output is plain UTF-8. Keep transcripts private.
+
 ## Optional Discord notifications
 
 Create a webhook in the destination channel under **Integrations**. In the

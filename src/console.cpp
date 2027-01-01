@@ -1,0 +1,174 @@
+#include "console.hpp"
+
+#include <charconv>
+#include <iconv.h>
+#include <istream>
+#include <ostream>
+#include <stdexcept>
+
+namespace nextmud {
+namespace {
+
+// Linux glibc provides iconv. CP437 maps to at most three UTF-8 bytes per input byte.
+std::string utf8(std::string bytes) {
+    if (bytes.empty()) {
+        return {};
+    }
+    std::string output(bytes.size() * 3, '\0');
+    auto* in = bytes.data();
+    auto* out = output.data();
+    auto left = bytes.size();
+    auto space = output.size();
+    const auto conversion = iconv_open("UTF-8", "CP437");
+    if (conversion == reinterpret_cast<iconv_t>(-1)) {
+        throw std::runtime_error("CP437 conversion unavailable");
+    }
+    const auto result = iconv(conversion, &in, &left, &out, &space);
+    iconv_close(conversion);
+    if (result != 0 || left) {
+        throw std::runtime_error("cannot convert CP437 to UTF-8");
+    }
+    output.resize(output.size() - space);
+    return output;
+}
+
+bool style(std::string_view params) {
+    if (params.size() > 24) {
+        return false;
+    }
+    while (!params.empty()) {
+        const auto part = params.substr(0, params.find(';'));
+        unsigned code{};
+        const auto result = std::from_chars(part.data(), part.data() + part.size(), code);
+        if (result.ec != std::errc{} || result.ptr != part.data() + part.size() ||
+            !(code == 0 || code == 1 || code == 22 || (code >= 30 && code <= 37) ||
+              (code >= 40 && code <= 47))) {
+            return false;
+        }
+        if (part.size() == params.size()) {
+            return true;
+        }
+        params.remove_prefix(part.size() + 1);
+    }
+    return true; // An empty SGR parameter resets attributes.
+}
+
+std::string display(std::string_view input, bool color) {
+    std::string out;
+    bool styled = false;
+    for (std::size_t i = 0; i < input.size(); ++i) {
+        const auto byte = static_cast<unsigned char>(input[i]);
+        if (byte == 27 && i + 1 < input.size()) {
+            const auto start = i;
+            const auto command = input[++i];
+            if (command == '[') {
+                const auto params = ++i;
+                while (i < input.size() && input[i] >= ' ' && input[i] <= '?') {
+                    ++i;
+                }
+                if (i < input.size() && input[i] == 'm' && color && style(input.substr(params, i - params))) {
+                    out += input.substr(start, i - start + 1);
+                    styled = true;
+                }
+            } else if (command == ']') {
+                for (++i; i < input.size() && input[i] != '\a'; ++i) {
+                    if (input[i] == 27 && i + 1 < input.size() && input[i + 1] == '\\') {
+                        ++i;
+                        break;
+                    }
+                }
+            }
+        } else if (byte == '\r') {
+            if (i + 1 < input.size() && input[i + 1] == '\n') {
+                ++i;
+            }
+            out += '\n';
+        } else if (byte == '\n' || byte == '\t' || (byte >= 32 && byte != 127)) {
+            out += input[i];
+        }
+    }
+    if (styled) {
+        out.insert(out.size() - (out.ends_with('\n') ? 1 : 0), "\x1b[0m");
+    }
+    if (!out.ends_with('\n')) {
+        out += '\n';
+    }
+    return utf8(std::move(out));
+}
+
+} // namespace
+
+std::string render(const Reply& reply, bool color) {
+    std::string out;
+    switch (reply.event) {
+    case Event::room:
+        out = reply.name.empty() ? "(Unnamed room)\n" : display(reply.name, false);
+        for (const auto& line : reply.lines) {
+            out += display(line, false);
+        }
+        [[fallthrough]];
+    case Event::exits:
+        out += "Exits:";
+        if (reply.exits.empty()) {
+            out += " none";
+        }
+        for (const auto name : reply.exits) {
+            out += ' ';
+            out += name;
+        }
+        return out + '\n';
+    case Event::help:
+        out = "Commands: look (l), exits, map, help [topic], quit.\n"
+              "Movement: n s e w ne nw se sw u d, or a full direction.\n";
+        for (std::size_t i = 0; i < reply.lines.size(); ++i) {
+            if (i == 0) {
+                out += "Topics:";
+            }
+            out += i % 8 == 0 ? '\n' : ' ';
+            out += reply.lines[i]; // Pack validation limits topic IDs to ASCII letters and digits.
+        }
+        return reply.lines.empty() ? out : out + '\n';
+    case Event::resource:
+        return display(std::string(reply.body.begin(), reply.body.end()), color);
+    case Event::blocked: return "You cannot go that way.\n";
+    case Event::unavailable: return "Not available.\n";
+    case Event::quit: return "Goodbye.\n";
+    case Event::unknown: return "Unknown command. Type help.\n";
+    }
+    throw std::logic_error("invalid exploration event");
+}
+
+void run_console(Explorer& player, std::istream& in, std::ostream& out, bool color) {
+    out << render(player.command("look"), color);
+    std::string line;
+    while (out << "> " << std::flush) {
+        line.clear();
+        char c{};
+        while (in.get(c) && c != '\n') {
+            // Allow a trailing CR and retain one overflow byte while draining the line.
+            if (line.size() < max_command + 2) {
+                line += c;
+            }
+        }
+        if (!in && (line.empty() || !in.eof())) {
+            break;
+        }
+        if (line.ends_with('\r')) {
+            line.pop_back();
+        }
+        if (line.size() > max_command) {
+            out << "Command too long.\n";
+            continue;
+        }
+        const auto reply = player.command(line);
+        out << render(reply, color);
+        if (reply.event == Event::quit) {
+            break;
+        }
+    }
+    if (in.bad() || !out) {
+        throw std::runtime_error("console I/O failed");
+    }
+}
+
+} // namespace nextmud

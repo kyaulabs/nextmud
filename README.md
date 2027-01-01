@@ -17,8 +17,9 @@ NextMUD is a C++20 multiplayer engine in development for operator-supplied
 MajorMUD 1.11p Worldgroup NT data. The importer converts the original files into
 an indexed, read-only world pack without running the installer or game DLLs.
 
-**Status:** Phase 1 complete. You can [import and verify a world pack](docs/setup.md#import-and-verify-a-world-pack)
-on Linux. Verification needs only the pack. NextMUD cannot yet host a game.
+**Status:** Phase 2. You can [import and verify a world pack](docs/setup.md#import-and-verify-a-world-pack)
+on Linux and [explore it locally](docs/setup.md#explore-a-world-pack). The
+console supports basic movement, not doors, searches, saves or multiplayer.
 
 * [Quick Start](#quick-start)
 * [Included Files](#included-files)
@@ -42,7 +43,7 @@ from `origin/develop`.
 
 ## Included Files
 
-* `src/` reads ZIP, InstallShield and Btrieve data, builds world packs and verifies them.
+* `src/` imports ZIP, InstallShield and Btrieve data and provides the pack reader and local console.
 * `tests/` builds synthetic archives, databases and world data. No game files are needed.
 * `docs/planning/` contains the feasibility study, development phases and acceptance checks.
 * The [brand pack](brand/README.md) includes artwork, terminal palettes and a standalone website demo.
