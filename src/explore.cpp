@@ -2,6 +2,7 @@
 #include "archive_bytes.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <map>
 #include <stdexcept>
 
@@ -102,10 +103,28 @@ Reply resource(const Pack& pack, std::string_view section, const std::string& ke
     return {Event::unavailable};
 }
 
-// HL1T<suffix> holds space-separated keywords for HL1B<suffix>, not display text.
 using Topics = std::map<std::string, std::string>;
 
-Topics help_aliases(const Pack& pack, const std::vector<std::string>& keys) {
+void add_aliases(Topics& topics, std::string_view words, const std::string& body) {
+    auto rest = trim(words);
+    while (!rest.empty()) {
+        const auto word = rest.substr(0, rest.find(' '));
+        auto [it, inserted] = topics.try_emplace(fold_ascii(std::string(word)), body);
+        if (!inserted && it->second != body) {
+            it->second.clear();
+        }
+        rest = trim(rest.substr(word.size()));
+    }
+}
+
+Reply help_topic(const Pack& pack, std::string query) {
+    query = fold_ascii(std::move(query));
+    const auto keys = pack.help_topics();
+    if (std::ranges::binary_search(keys, query)) {
+        return resource(pack, "HELP", query);
+    }
+    const bool listing = query == "TOPICS";
+    std::multimap<unsigned, std::string> headings;
     Topics topics;
     std::size_t remaining = 65'536;
     for (const auto& key : keys) {
@@ -113,54 +132,43 @@ Topics help_aliases(const Pack& pack, const std::vector<std::string>& keys) {
             continue;
         }
         const auto body = "HL1B" + key.substr(4);
-        if (!std::ranges::binary_search(keys, body)) {
+        if (!listing && !std::ranges::binary_search(keys, body)) {
             continue;
         }
         const auto names = pack.resource("HELP", key, 128);
         if (!names || names->size() > remaining) {
-            return {}; // A partial index could make an ambiguous keyword look unique.
+            return {Event::unavailable}; // Never use a partial index.
         }
         remaining -= names->size();
         if (!std::ranges::all_of(*names, [](auto c) { return c >= 32 && c <= 126; })) {
             continue;
         }
-        const auto words = fold_ascii({names->begin(), names->end()});
-        auto rest = trim(words);
-        while (!rest.empty()) {
-            const auto word = rest.substr(0, rest.find(' '));
-            auto [it, inserted] = topics.try_emplace(std::string(word), body);
-            if (!inserted && it->second != body) {
-                it->second.clear();
-            }
-            rest = trim(rest.substr(word.size()));
+        const std::string words(names->begin(), names->end());
+        if (!listing) {
+            add_aliases(topics, words, body);
+            continue;
+        }
+        // The pack sorts keys lexically. Order by number, retaining suffix order within a number.
+        unsigned number{};
+        const auto parsed = std::from_chars(key.data() + 4, key.data() + key.size(), number);
+        if (parsed.ec == std::errc{} && !words.empty()) {
+            headings.emplace(number, key == "HL1T9999" ? words : words.substr(0, words.find(' ')));
         }
     }
-    return topics;
-}
-
-Reply help_topic(const Pack& pack, std::string key) {
-    key = fold_ascii(std::move(key));
-    const auto keys = pack.help_topics();
-    if (std::ranges::binary_search(keys, key)) {
-        return resource(pack, "HELP", key);
-    }
-    const auto topics = help_aliases(pack, keys);
-    if (key == "TOPICS") {
-        Reply reply{Event::help};
-        for (const auto& [word, body] : topics) {
-            if (!body.empty() && !std::ranges::binary_search(keys, word)) {
-                reply.lines.push_back(word);
-            }
+    if (listing) {
+        Reply reply{headings.empty() ? Event::help : Event::topics};
+        for (auto& entry : headings) {
+            reply.lines.push_back(std::move(entry.second));
         }
         return reply;
     }
-    auto match = topics.lower_bound(key);
-    if (match == topics.end() || !match->first.starts_with(key) || match->second.empty()) {
+    auto match = topics.lower_bound(query);
+    if (match == topics.end() || !match->first.starts_with(query) || match->second.empty()) {
         return {Event::unavailable};
     }
     const auto& body = match->second;
-    if (match->first != key) {
-        for (++match; match != topics.end() && match->first.starts_with(key); ++match) {
+    if (match->first != query) {
+        for (++match; match != topics.end() && match->first.starts_with(query); ++match) {
             if (match->second != body) {
                 return {Event::unavailable};
             }

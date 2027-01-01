@@ -178,10 +178,10 @@ This is an exploration aid, not the original character starting location.
   The setting lasts for the session. `exits` lists supported directions.
 * Type a direction in full or use `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`,
   `u` or `d`. Commands ignore ASCII case. Lines over 256 bytes are discarded.
-* `help` opens the pack's menu. `help topics` lists console commands and
-  unambiguous keywords. To open a page, type `help look` or use another
-  keyword, a unique prefix or a resource ID. Without a menu, `help` lists
-  commands and IDs. Some pages describe gameplay not yet implemented.
+* `help` opens the pack's menu. `help topics` lists topic headings, not every
+  keyword. Some headings repeat or lack a matching page. Try `help look` or
+  use another keyword, a unique prefix or a resource ID. Without a menu, `help`
+  lists commands and IDs. Some pages describe gameplay not yet implemented.
 * `map` displays the room's bundled map if present. The console limits each
   help or map body to 64 KiB.
 * `quit` or end of input closes the session. There is no network, account or

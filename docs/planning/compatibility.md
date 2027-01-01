@@ -332,12 +332,17 @@ records (`HL1T` prefix), 131 other bodies (`HL1B` prefix) and one other ID.
 128 keyword records have a body with the same suffix. The console pairs only
 matching suffixes. It does not infer links from neighboring records.
 
-Direct resource IDs take precedence. `help topics` lists unambiguous keywords.
-An exact keyword takes precedence over longer matches. Otherwise a prefix must
-identify just one body. The index uses space-separated printable ASCII, folded
-without regard to case. It skips nonprintable lists and declines to build a
-partial index if a paired list exceeds 128 bytes or the combined lists exceed
-64 KiB. Help uses the resource renderer, not screen-clearing or paging commands.
+**Listing policy.** `help topics` orders the 131 headings by the decimal part
+of the suffix, retaining letter order within each number. It shows the first
+space-delimited field in its original case and the full `HL1T9999` label.
+This preserves repeated names, a blank first field and unpaired titles. The
+console wraps the comma-separated list between headings at 78 columns.
+
+**Lookup policy.** Direct IDs take precedence, then exact keywords. Otherwise
+a prefix must identify just one body. Lookup folds ASCII case and uses all
+keywords from paired records, even those not shown in the list. Both operations
+skip nonprintable lists and reject partial indexes if a list exceeds 128 bytes
+or the combined lists exceed 64 KiB. The renderer filters screen controls.
 
 Require flat resource ZIPs with the indicated extensions. Use the entire member
 or map as the value. Never overlay a separate archive or open a path supplied
