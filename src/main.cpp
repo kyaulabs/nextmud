@@ -47,7 +47,9 @@ int main(int argc, char** argv) {
     const std::string_view mode = argc == 4 ? argv[3] : "";
     const std::string_view command = argc > 1 ? argv[1] : "";
     const bool verify = command == "--pack" && mode == "--verify";
-    const bool console = command == "--pack" && mode == "--console";
+    const bool character = argc == 7 && command == "--pack" && std::string_view(argv[3]) == "--console" &&
+                           std::string_view(argv[4]) == "--character";
+    const bool console = character || (command == "--pack" && mode == "--console");
     const bool check = command == "--import" && (mode == "--check-archives" ||
                        mode == "--check-records" || mode == "--check-world");
     const bool output = argc == 5 && command == "--import" && std::string_view(argv[3]) == "--output";
@@ -55,14 +57,16 @@ int main(int argc, char** argv) {
         std::cerr << "Usage: nextmud --import <ZIP or directory> "
                      "--check-archives|--check-records|--check-world\n"
                      "       nextmud --import <ZIP or directory> --output <world.pack>\n"
-                     "       nextmud --pack <world.pack> --verify|--console\n";
+                     "       nextmud --pack <world.pack> --verify\n"
+                     "       nextmud --pack <world.pack> --console [--character <race> <class>]\n";
         return 2;
     }
     try {
         if (verify || console) {
             const auto pack = nextmud::read_pack(argv[2]);
             if (console) {
-                nextmud::Explorer player(pack);
+                auto player = character ? nextmud::Explorer(pack, {.race = argv[5], .profession = argv[6]})
+                                        : nextmud::Explorer(pack);
                 const bool color = isatty(STDOUT_FILENO) && !std::getenv("NO_COLOR");
                 nextmud::run_console(player, std::cin, std::cout, color);
                 return 0;

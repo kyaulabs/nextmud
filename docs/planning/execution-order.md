@@ -5,7 +5,7 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 2, searches and doors.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 2, searches and hidden exits.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
 [Import and standalone verification](../setup.md#import-and-verify-a-world-pack)
@@ -150,9 +150,14 @@ useful diagnostic and a nonzero exit status.
   resolve by exact heading and 14 remain ambiguous.
   [Synthetic tests](../../tests/explore.cpp) cover room views,
   help lookup, denied movement and a round trip across maps.
+- **Complete for simple paired doors.** An optional [level-one character](../../src/character.cpp)
+  derives Picklocks from the selected race and class. The console keeps door
+  changes local to one session. Synthetic tests cover denial, unlocking, opening,
+  closing from the opposite side and returning. Local checks exercised all 195
+  stock race/class combinations: 75 with Picklocks and 120 without.
 - **Pending.** Verify [movement restrictions](compatibility.md#local-exploration),
-  searches, hidden exits, doors and keys. Test discovery and door state on
-  synthetic worlds before enabling those actions on stock packs.
+  searches, hidden exits, keys and remaining door types. Test discovery and
+  changes to access rules on synthetic worlds before enabling them on stock packs.
 
 **Acceptance:** A repeatable console transcript traverses linked rooms, discovers
 an exit, demonstrates both denied and successful movement and returns to the
@@ -176,8 +181,8 @@ for different content unless explicitly migrated.
 
 ## Phase 4: Core gameplay
 
-- Implement character attributes, inventory, equipment, encumbrance, currency,
-  shops, banking, experience and progression.
+- Extend the Phase 2 character model with the remaining attributes, inventory,
+  equipment, encumbrance, currency, shops, banking, experience and progression.
 - Make transfers between players, shops, banks and the ground atomic. Preserve
   committed changes through restart and reject invalid actions without side effects.
 

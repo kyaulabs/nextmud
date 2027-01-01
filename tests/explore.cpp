@@ -16,6 +16,7 @@ using nextmud::RoomId;
 using test_data::Bytes;
 
 constexpr RoomId start{1, 1};
+constexpr nextmud::CharacterChoice trainee{"Hill Folk", "Scout"};
 
 Bytes& add_room(nextmud::World& world, RoomId id, std::string_view name) {
     auto& image = world.definitions[{Kind::room, id.map, id.room}].image;
@@ -52,6 +53,199 @@ nextmud::World trail() {
     return world;
 }
 
+nextmud::World school() {
+    auto world = trail();
+    auto add = [&](Kind kind, std::uint16_t id, std::string_view name) -> Bytes& {
+        auto& image = world.definitions[{kind, id}].image;
+        image.resize(kind == Kind::race ? 126 : 156);
+        test_data::put16(image, 0, id);
+        std::ranges::copy(name, image.data() + 2);
+        return image;
+    };
+    auto& race = add(Kind::race, 7, "Hill Folk");
+    test_data::put16(race, 32, 30);
+    test_data::put16(race, 40, 38);
+    test_data::put16(race, 50, 180); // A bonus alone is not a skill grant.
+    test_data::put16(race, 72, 5);
+    add(Kind::clas, 3, "Smith");
+    auto& scout = add(Kind::clas, 9, "Scout");
+    test_data::put16(scout, 44 + 18, 37);
+    test_data::put16(scout, 74 + 18, 0xfffe);
+    return world;
+}
+
+void character_stats() {
+    const Pack pack(encode_pack(school()));
+    Explorer smith(pack, {"hill folk", "SMITH"});
+    const auto expected = "Race: Hill Folk\nClass: Smith\nLevel: 1\nIntellect: 30\nAgility: 38\nPicklocks: 0\n";
+    if (render(smith.command("STATS"), false) != expected ||
+        Explorer(pack).command("stats").event != Event::unknown) {
+        throw std::runtime_error("only a character has race and class stats; a bonus cannot grant Picklocks");
+    }
+}
+
+void ambiguous_character() {
+    auto world = school();
+    auto& copy = world.definitions[{Kind::clas, 11}].image;
+    copy = world.definitions.at({Kind::clas, 9}).image;
+    test_data::put16(copy, 0, 11);
+    copy[2] = 's';
+    const Pack pack(encode_pack(world));
+    try {
+        (void)Explorer(pack, trainee);
+    } catch (const std::runtime_error& error) {
+        if (std::string_view(error.what()).starts_with("ambiguous")) {
+            return;
+        }
+        throw;
+    }
+    throw std::runtime_error("duplicate folded class names must not select an arbitrary record");
+}
+
+void picklocks_skill() {
+    auto world = school();
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    // floor(2 * (30 + 38 + 10) / 7) + 5 - 2 = 25.
+    if (!render(scout.command("stats"), false).ends_with("Picklocks: 25\n")) {
+        throw std::runtime_error("class skill combines both starting attributes and signed ability values");
+    }
+    const nextmud::Character character(pack, trainee);
+    if (character.can_pick(-25, 0) || !character.can_pick(-24, 0) ||
+        character.can_pick(1, 26) || !character.can_pick(1, 25)) {
+        throw std::runtime_error("roll must be strictly below the skill plus signed modifier");
+    }
+    auto& race = world.definitions.at({Kind::race, 7}).image;
+    test_data::put16(race, 50 + 18, 37);
+    const Pack granted(encode_pack(world));
+    if (nextmud::Character(granted, {"Hill Folk", "Smith"}).picklocks != 27) {
+        throw std::runtime_error("a race can grant Picklocks without a class grant");
+    }
+}
+
+nextmud::World workshop() {
+    auto world = school();
+    auto& first = add_room(world, {2, 2}, "Porch");
+    auto& far = add_room(world, {2, 3}, "Loft");
+    auto& grove = world.definitions.at({Kind::room, 2, 1}).image;
+    test_data::put32(grove, 0x338, 2);
+    test_data::put32(first, 0x338 + 4, 1);
+    auto locked = [](Bytes& image, std::size_t slot, std::uint32_t to) {
+        test_data::put32(image, 0x338 + 4 * slot, to);
+        test_data::put16(image, 0x360 + 2 * slot, 7);
+        test_data::put32(image, 0x374 + 4 * slot, 2);
+    };
+    // A neutral lock at the normal entry point should not outrank a practice bonus.
+    auto& shed = add_room(world, {1, 3}, "Shed");
+    locked(world.definitions.at({Kind::room, 1, 1}).image, 3, 3);
+    locked(shed, 2, 1);
+    locked(first, 5, 3);
+    locked(far, 6, 2);
+    test_data::put16(first, 0x39c + 2 * 5, 75); // Scout succeeds even on a roll of 99.
+    return world;
+}
+
+void practice_room() {
+    const Pack pack(encode_pack(workshop()));
+    Explorer scout(pack, trainee);
+    if (scout.location() != RoomId{2, 2} || Explorer(pack).location() != start ||
+        render(scout.command(""), false) != "Porch\nExits: south, closed door northwest\n" ||
+        render(scout.command("exits"), false) != "Exits: south, closed door northwest\n" ||
+        render(Explorer(pack, {2, 2}).command("exits"), false) != "Exits: south\n") {
+        throw std::runtime_error("only a character starts beside and sees a supported closed door");
+    }
+}
+
+void locked_door() {
+    const Pack pack(encode_pack(workshop()));
+    Explorer smith(pack, {"Hill Folk", "Smith"});
+    if (render(smith.command("open nw"), false) != "The door is locked.\n" ||
+        render(smith.command("pick northwest"), false) != "You fail to pick the lock.\n" ||
+        render(smith.command("nw"), true) != "\x1b[1;31mThe door is closed.\x1b[0m\n" ||
+        !smith.command("l nw").name.empty() || smith.location() != RoomId{2, 2} ||
+        render(smith.command("open nw"), false) != "The door is locked.\n") {
+        throw std::runtime_error("a positive modifier must not let an unskilled character unlock a door");
+    }
+}
+
+void unsupported_doors() {
+    for (int field = 0; field < 8; ++field) {
+        auto world = workshop();
+        auto& far = world.definitions.at({Kind::room, 2, 3}).image;
+        switch (field) {
+        case 0: test_data::put32(far, 0x338 + 6 * 4, 1); break; // Not reciprocal.
+        case 1: test_data::put16(far, 0x360 + 6 * 2, 2); break; // Key.
+        case 2: test_data::put32(far, 0x374 + 6 * 4, 1); break; // Mismatched initial state.
+        case 3: test_data::put32(far, 0x3b0 + 6 * 4, 12); break;
+        case 4: test_data::put32(far, 0x3d8 + 6 * 4, 12); break;
+        case 5: test_data::put16(far, 0x5fa, 1); break;
+        case 6: test_data::put16(far, 0x360 + 6 * 2, 11); break; // Gate.
+        case 7: {
+            auto& spell = world.definitions[{Kind::spell, 1}].image;
+            spell.resize(260);
+            test_data::put16(spell, 0, 1);
+            test_data::put32(far, 0x600, 1);
+            break;
+        }
+        default: throw std::logic_error("unknown door fixture");
+        }
+        const Pack pack(encode_pack(world));
+        Explorer scout(pack, trainee);
+        if (scout.location() != start || scout.command("open e").event != Event::unavailable ||
+            scout.command("pick n").event != Event::unavailable || scout.location() != start ||
+            scout.command("ne").name != "Grove" || scout.command("n").name != "Porch" ||
+            render(scout.command("exits"), false) != "Exits: south\n" ||
+            scout.command("pick nw").event != Event::unavailable || scout.command("nw").event != Event::blocked ||
+            scout.command("look nw").event != Event::blocked || scout.location() != RoomId{2, 2}) {
+            throw std::runtime_error("unsupported pair disclosed or traversed: " + std::to_string(field));
+        }
+    }
+}
+
+void picking_unlocks_only() {
+    const Pack pack(encode_pack(workshop()));
+    Explorer scout(pack, trainee);
+    const auto before = render(scout.command("look"), false);
+    if (render(scout.command("PI\tnw"), false) != "You unlock the door.\n" ||
+        render(scout.command("look"), false) != before || scout.command("nw").event != Event::closed_door ||
+        scout.command("pick nw").event != Event::unavailable || scout.location() != RoomId{2, 2}) {
+        throw std::runtime_error("picking unlocks without opening, revealing the destination or moving");
+    }
+}
+
+void opening_a_pair() {
+    const Pack pack(encode_pack(workshop()));
+    Explorer scout(pack, trainee);
+    Explorer other(pack, trainee);
+    (void)scout.command("brief");
+    if (scout.command("pick nw").event != Event::unlocked ||
+        render(scout.command("OPEN northwest"), false) != "You open the door.\n" ||
+        render(scout.command("exits"), false) != "Exits: south, open door northwest\n" ||
+        render(scout.command("l nw"), false) != "Loft\nExits: open door southeast\n" ||
+        scout.location() != RoomId{2, 2} || scout.command("northwest").name != "Loft" ||
+        render(scout.command(""), false) != "Loft\nExits: open door southeast\n" ||
+        other.command("open nw").event != Event::locked ||
+        Explorer(pack, trainee).command("open nw").event != Event::locked) {
+        throw std::runtime_error("opening a door updates both directions in this session only");
+    }
+}
+
+void door_return_trip() {
+    const Pack pack(encode_pack(workshop()));
+    Explorer scout(pack, trainee);
+    std::istringstream input("pick nw\nopen nw\nnw\nclose se\nlook\nse\nopen se\nse\nquit\n");
+    std::ostringstream output;
+    run_console(scout, input, output, false);
+    if (output.str() != "Porch\nExits: south, closed door northwest\n"
+                        "> You unlock the door.\n> You open the door.\n"
+                        "> Loft\nExits: open door southeast\n> You close the door.\n"
+                        "> Loft\nExits: closed door southeast\n> The door is closed.\n"
+                        "> You open the door.\n> Porch\nExits: south, open door northwest\n> Goodbye.\n" ||
+        scout.location() != RoomId{2, 2}) {
+        throw std::runtime_error("close from the far side without relocking, reopen and return");
+    }
+}
+
 void brief_refresh() {
     auto world = trail();
     std::copy_n("Ripples", 7, world.definitions.at({Kind::room, 1, 1}).image.data() + 314);
@@ -71,7 +265,7 @@ void brief_refresh() {
 void visible_exits() {
     const Pack pack(encode_pack(trail()));
     Explorer player(pack, start);
-    const std::vector<std::string_view> expected{"north", "northeast"};
+    const std::vector<std::string> expected{"north", "northeast"};
     const auto exits = player.command("exits");
     if (render(exits, false) != "Exits: north, northeast\n") {
         throw std::runtime_error("expected comma-separated exits");
@@ -152,7 +346,7 @@ void restricted_paths() {
             throw std::runtime_error("blocked and missing paths must be indistinguishable");
         }
     }
-    if (player.command("look").exits != std::vector<std::string_view>{"north"}) {
+    if (player.command("look").exits != std::vector<std::string>{"north"}) {
         throw std::runtime_error("unexpected exit disclosure");
     }
 }
@@ -403,6 +597,15 @@ void look() {
 int main() {
     try {
         look();
+        character_stats();
+        ambiguous_character();
+        picklocks_skill();
+        practice_room();
+        locked_door();
+        unsupported_doors();
+        picking_unlocks_only();
+        opening_a_pair();
+        door_return_trip();
         brief_refresh();
         visible_exits();
         movement_views();
