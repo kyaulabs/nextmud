@@ -47,11 +47,23 @@ ranges and duplicate folded paths. Never flatten directories, choose by size,
 execute installer code or extract files to disk. Accept stored or DEFLATE ZIP
 entries, check declared lengths and CRCs, and reject encryption and ZIP64.
 
+The [ZIP reader](../../src/zip.cpp) supports classic single-disk archives with
+sizes and CRCs in the local headers. It checks the directory and local records
+before expanding the selected files. It rejects data descriptors, archive
+comments and paths over 255 bytes. ZIP path components and extracted directory
+entries follow the same name rules as InstallShield below. Only selected streams
+are decompressed and checked against their CRCs; unrelated installer files are
+not verified. The [directory reader](../../src/sources.cpp) uses Linux `openat2`
+to reject symlinks throughout the source path.
+
 The [InstallShield indexer](../../src/installshield.cpp) accepts one component
 per name: 1–255 ASCII letters, digits, underscores, hyphens or periods, with no
 leading period. Only the root directory has an empty name. The index holds
 folded paths and stream offsets and sizes, not extracted bytes. It checks table
-lengths, directory membership, collisions and overlap, not DCL contents.
+lengths, directory membership, collisions and overlap. The [DCL reader](../../src/dcl.cpp)
+accepts only the observed uncoded literals and 4 KiB dictionary. It requires an
+end code, no trailing full bytes and exactly the declared output length. A
+back-reference can overlap the bytes being copied but cannot precede the output.
 
 Bound each input file at 128 MiB, each archive at 1,024 entries and cumulative
 expansion at 256 MiB, including intermediate streams. Check both declared sizes
@@ -335,6 +347,7 @@ comparison targets for this release, not constants to substitute for decoding.
 | Small ZIP and equivalent extracted tree, each with a populated root and empty template | Same keys and identical pack bytes, regardless of entry order |
 | Truncated stream, unsafe path, duplicate root entry or invalid size | Nonzero exit, contextual diagnostic, no new pack |
 | DCL back-reference before output, valid streams exceeding the combined budget, or corrupt nested CRC | Stop at the offending layer without publishing |
+| `--import` with `--check-archives` on a ZIP and its extracted tree, then a symlink or duplicate root | Both valid inputs yield identical files; reject unsafe variants without writing output |
 | Stale control page, reversed PAT pair, shadow data page, hole before valid slot | Count each active record once; reject conflicting or out-of-range mappings |
 | One record per fixed layout with nonzero bytes after each NUL, then a field missing its NUL | Ignore tails only after image comparison; reject the unterminated field without borrowing a byte from its neighbor |
 | Two maps share a room number; a map-change exit targets the other one | Lookup selects the other map even when the current map has a matching number |

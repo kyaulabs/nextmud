@@ -18,8 +18,8 @@ NextMUD is a planned C++20 multiplayer engine for operator-supplied MajorMUD
 into an indexed, read-only world pack. The server will use the pack without
 Worldgroup, Btrieve or the original DLLs.
 
-**Status:** Phase 1. The C++20 archive indexer and synthetic tests build locally.
-There is no import command or playable engine yet.
+**Status:** Phase 1. You can [check the installation archives](docs/setup.md#check-an-installation)
+without running the installer. Database decoding, world packs and gameplay are not available yet.
 
 * [Quick Start](#quick-start)
 * [Included Files](#included-files)
@@ -43,8 +43,8 @@ from `origin/develop`.
 
 ## Included Files
 
-* `src/` indexes InstallShield archive paths and stream ranges without extracting files.
-* `tests/` builds a synthetic archive in memory. No game files are needed.
+* `src/` checks ZIP, InstallShield and nested resources in memory without installing anything.
+* `tests/` builds synthetic archives. No game files are needed.
 * `docs/planning/` contains the feasibility study, development phases and acceptance checks.
 * The [brand pack](brand/README.md) includes artwork, terminal palettes and a standalone website demo.
 * `.editorconfig`, `.gitattributes` and `.gitignore` set portable editor and Git defaults.
@@ -60,8 +60,8 @@ Contributors need Git with GPG signing, Bash, GitHub CLI, [Betterleaks](https://
 Node.js and Commitlint. Maintainers also use git-cliff. See [tool installation](docs/setup.md#tools)
 for versions and commands.
 
-To [build and run the tests](docs/setup.md#native-tests), use a C++20 compiler,
-CMake 3.20 or newer, Ninja and CTest.
+To [build and run the tests](docs/setup.md#native-tests), use Linux x86-64,
+a C++20 compiler, CMake 3.20 or newer, Ninja, CTest and the zlib development files.
 
 ## Contributor Checklist
 
@@ -81,6 +81,7 @@ CMake 3.20 or newer, Ninja and CTest.
 
 ## Attribution
 
+* [zlib](https://zlib.net/) for ZIP decompression and CRC-32
 * [Commitlint](https://github.com/conventional-changelog/commitlint)
 * [git-cliff](https://github.com/orhun/git-cliff)
 * [Betterleaks](https://github.com/betterleaks/betterleaks)

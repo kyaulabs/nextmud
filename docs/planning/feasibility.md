@@ -72,7 +72,9 @@ compatibility goal. An independent reader and engine can use the supplied world
 without installing Worldgroup, Btrieve or a managed runtime.
 
 Ship one native executable per target. Use C++20, the standard library and OS
-APIs, with no framework or third-party dependency in the core. Link compiler
+APIs, with no framework or third-party dependency in the simulation core.
+The importer links system zlib for DEFLATE and CRC-32. When linked dynamically,
+the combined executable needs `libz` even outside import mode. Link compiler
 runtime support statically where practical and verify the actual runtime imports
 on each target. Use CMake to configure the build, Ninja to build and CTest to
 run tests. The server requires none of these tools at runtime.
