@@ -214,6 +214,19 @@ void named_help() {
     }
 }
 
+void repeated_heading() {
+    auto world = guide();
+    world.help["HL1T1A"] = {'T', 'r', 'a', 'i', 'l', 's', ' ', 'T', 'r', 'a', 'i', 'l'};
+    world.help["HL1T10"] = {'T', 'r', 'a', 'i', 'l'};
+    world.help["HL1B10"] = {'d'};
+    const Pack pack(encode_pack(world));
+    Explorer player(pack, start);
+    if (render(player.command("help TRAIL"), false) != "c\n" ||
+        player.command("help trai").event != Event::unavailable) {
+        throw std::runtime_error("prefer the first exact heading in topic order, not an alias or prefix");
+    }
+}
+
 void help_prefixes() {
     const Pack pack(encode_pack(guide()));
     Explorer player(pack, start);
@@ -230,11 +243,14 @@ void topic_list() {
     world.help["HL1B4"] = {'x'};
     world.help["HL1T10"] = {'T', 'r', 'a', 'i', 'l', ' ', 'x'};
     world.help["HL1T9999"] = {'A', 'i', 'd', ' ', '?'};
+    world.help["HL1B9999"] = {'z'};
     const Pack pack(encode_pack(world));
     Explorer player(pack, start);
     const auto list = player.command("help topics");
     if (list.lines != std::vector<std::string>{"", "Trailhead", "Trail", "Lost", "Trail", "Aid ?"} ||
         render(list, true).find('\x1b') != std::string::npos ||
+        player.command("help Aid ?").event != Event::unavailable ||
+        render(player.command("help Aid"), false) != "z\n" ||
         player.command("help lost").event != Event::unavailable ||
         render(player.command("help walk"), false) != "a\n") {
         throw std::runtime_error("list safe headings in numeric order, independently of alias lookup");
@@ -396,6 +412,7 @@ int main() {
         help();
         help_menu();
         named_help();
+        repeated_heading();
         help_prefixes();
         topic_list();
         topic_layout();
