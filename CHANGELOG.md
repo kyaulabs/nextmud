@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.4.0) [0.4.0](https://github.com/kyaulabs/nextmud/compare/v0.3.0...v0.4.0) - (2027-01-01)
+
+### 🚀 Features
+
+- [Import] Check Btrieve records in the stock NT databases ([61e0c5b](https://github.com/kyaulabs/nextmud/commit/61e0c5b60f83016d22416d6d5c8be704a3ee4b90cdff8f8dbb4e8bb56759bd78))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.3.0) [0.3.0](https://github.com/kyaulabs/nextmud/compare/v0.2.0...v0.3.0) - (2027-01-01)
 
 ### 🚀 Features
