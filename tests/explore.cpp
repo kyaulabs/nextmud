@@ -57,6 +57,9 @@ void visible_exits() {
     Explorer player(pack, start);
     const std::vector<std::string_view> expected{"north", "northeast"};
     const auto exits = player.command("exits");
+    if (render(exits, false) != "Exits: north, northeast\n") {
+        throw std::runtime_error("expected comma-separated exits");
+    }
     if (exits.event != Event::exits || exits.exits != expected || player.command("l").exits != expected) {
         throw std::runtime_error("only ordinary and plain map exits should be listed");
     }
@@ -161,10 +164,10 @@ void transcript() {
     std::istringstream input("search\ne\nn\r\ns\nne\nsw\nmap\nquit\nn\n");
     std::ostringstream output;
     run_console(player, input, output, false);
-    if (output.str() != "Pond\nExits: north northeast\n> Unknown command. Type help.\n"
+    if (output.str() != "Pond\nExits: north, northeast\n> Unknown command. Type help.\n"
                         "> You cannot go that way.\n> Ridge\nExits: south\n"
-                        "> Pond\nExits: north northeast\n> Grove\nExits: southwest\n"
-                        "> Pond\nExits: north northeast\n> Not available.\n> Goodbye.\n" ||
+                        "> Pond\nExits: north, northeast\n> Grove\nExits: southwest\n"
+                        "> Pond\nExits: north, northeast\n> Not available.\n> Goodbye.\n" ||
         player.location() != start || input.peek() != 'n') {
         throw std::runtime_error("unexpected local exploration transcript");
     }
@@ -180,7 +183,7 @@ void bounded_input() {
     std::istringstream input(invalid + "\n" + std::string(255, ' ') + "n\r\nquit\n");
     std::ostringstream output;
     run_console(player, input, output, false);
-    if (output.str() != "Pond\nExits: north northeast\n> Command too long.\n"
+    if (output.str() != "Pond\nExits: north, northeast\n> Command too long.\n"
                         "> Ridge\nExits: south\n> Goodbye.\n") {
         throw std::runtime_error("reject the entire oversized line; resume at the next command");
     }
