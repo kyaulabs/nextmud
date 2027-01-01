@@ -21,6 +21,7 @@ struct Character {
     int agility;
     int charm;
     int perception;
+    int capacity;
     int picklocks{};
     [[nodiscard]] bool can_find_exit(int roll) const;
     [[nodiscard]] bool can_pick(std::int16_t modifier, int roll) const {

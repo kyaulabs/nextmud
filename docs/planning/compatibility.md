@@ -265,7 +265,39 @@ to 99; the original endpoint convention is unverified. Success unlocks without
 opening. Both locked and unlocked doors appear closed until opened. Only open
 doors permit movement and directional inspection. Closing does not relock.
 The session stores changes by the lower room ID and its direction slot, never
-in the pack. Timed resets, other door types, keys and bashing remain unsupported.
+in the pack. Timed resets, relocking and bashing remain unsupported.
+
+**Inventory evidence.** NT room initialization checks 17 floor slots and 15
+hidden slots before adding a missing placement. The 17 signed 16-bit fields
+at `0x4B4` hold floor charges; those at `0x574` count extra copies. Item
+records hold the name at 173, weight at 754, type at 756, 20 ability IDs at
+758, default charges at 798 and a pickup flag at 926. Type 7 uses the key
+slots. The transfer routines distinguish 100 ordinary slots from 50 key slots.
+A charge count of `-2` requests the definition default and `-1` skips deduction.
+
+**Inventory policy.** Each character session starts empty. Initialize a room
+once, retaining its floor slots. Add nonlimited placements only if absent
+from both floor and hidden slots and either portable or marked with ability
+138. Only display printable ASCII names. Transfer one copy at a time. Require
+pickup flag 1, no global limit at offset 6 and neither ability 82 nor 83.
+Use exact names before unique prefixes and reject transfers that would leave
+different IDs with indistinguishable names. A failed transfer changes neither
+owner. Across the stock rooms this exposes 468 slots, 58 of them portable.
+
+Starting Strength comes from race offset 36. Base capacity is 48 times
+Strength plus 36 per point above 100. Apply ability 96 as a percentage
+adjustment and clamp to 1–65,535. Include keys in carried weight. This is a
+level-one limit, not a simulation of equipment or encumbrance penalties.
+
+**Key doors.** The NT key-use path matches an item ID against type 2's first
+parameter and changes the second from 2 to 1. NextMUD requires a reciprocal
+pair with the same key, both initially locked, zero trailing parameters and
+no room spells. Require an unrestricted type 7 key with no abilities except
+optional 119 and no special depletion flag. Only successful unlocking spends
+a charge; the last charge removes the key. Do not pick these locks or infer
+original timing or charge use on repeated attempts. Four stock directions
+qualify, but no type 7 items occur in the floor, hidden or placement arrays.
+Test key use with synthetic packs rather than granting a key at startup.
 
 **Search evidence.** The NT module computes Perception as the integer part of
 `(5 * Intellect + 2 * Willpower + Charm) / 8` plus ability 77. One stock race

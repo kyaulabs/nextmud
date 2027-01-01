@@ -5,7 +5,7 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 2, keys and gates.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 2, gates and remaining door types.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
 [Import and standalone verification](../setup.md#import-and-verify-a-world-pack)
@@ -162,8 +162,12 @@ useful diagnostic and a nonzero exit status.
   The synthetic `passage_round_trip` transcript checks denied movement,
   discovery and a separate search to return. All 195 stock race/class
   combinations completed the round trip locally with `--practice-search`.
+- **Complete for temporary inventory and simple key doors.** Character sessions
+  can take, carry and drop portable items. Local checks exercised all 195 stock
+  race/class combinations. No loose keys occur in the stock rooms. Synthetic
+  tests cover matching keys, charge use, shared door state and failed transfers.
 - **Pending.** Verify [movement restrictions](compatibility.md#local-exploration),
-  keys, gates, remaining door types and other hidden exit forms. Test changes
+  gates, other key and door types, relocking and other hidden exit forms. Test changes
   to access rules on synthetic worlds before enabling them on stock packs.
 
 **Acceptance:** A repeatable console transcript traverses linked rooms, discovers
@@ -188,8 +192,8 @@ for different content unless explicitly migrated.
 
 ## Phase 4: Core gameplay
 
-- Extend the Phase 2 character model with the remaining attributes, inventory,
-  equipment, encumbrance, currency, shops, banking, experience and progression.
+- Extend the Phase 2 character and inventory model with the remaining attributes,
+  equipment, encumbrance effects, currency, shops, banking, experience and progression.
 - Make transfers between players, shops, banks and the ground atomic. Preserve
   committed changes through restart and reject invalid actions without side effects.
 

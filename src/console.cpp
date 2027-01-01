@@ -120,6 +120,16 @@ std::string render(const Reply& reply, bool color) {
         for (const auto& description : reply.lines) {
             line("\x1b[0;37m", display(description, false));
         }
+        if (!reply.items.empty()) {
+            std::string items = "Items: ";
+            for (std::size_t i = 0; i < reply.items.size(); ++i) {
+                if (i) {
+                    items += ", ";
+                }
+                items += reply.items[i];
+            }
+            line("\x1b[0;36m", display(items, false));
+        }
         [[fallthrough]];
     case Event::exits: {
         std::string exits = reply.exits.empty() ? "Exits: none" : "Exits:";
@@ -131,10 +141,15 @@ std::string render(const Reply& reply, bool color) {
         return out;
     }
     case Event::stats:
-        for (const auto& stat : reply.lines) {
-            out += display(stat, false);
+    case Event::inventory:
+        for (const auto& entry : reply.lines) {
+            out += display(entry, false);
         }
         return out;
+    case Event::taken: return display("You take " + reply.name + ".", false);
+    case Event::dropped: return display("You drop " + reply.name + ".", false);
+    case Event::full: return "You cannot carry that much.\n";
+    case Event::floor_full: return "There is no room here.\n";
     case Event::brief: return "Brief mode enabled.\n";
     case Event::verbose: return "Verbose mode enabled.\n";
     case Event::help:

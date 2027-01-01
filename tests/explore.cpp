@@ -66,6 +66,7 @@ nextmud::World school() {
     auto& race = add(Kind::race, 7, "Hill Folk");
     test_data::put16(race, 32, 30);
     test_data::put16(race, 34, 23);
+    test_data::put16(race, 36, 20);
     test_data::put16(race, 40, 38);
     test_data::put16(race, 42, 17);
     test_data::put16(race, 52, 77);
@@ -90,6 +91,302 @@ void character_stats() {
     if (render(smith.command("STATS"), false) != expected ||
         Explorer(pack).command("stats").event != Event::unknown) {
         throw std::runtime_error("show derived Perception independently of Picklocks for a character only");
+    }
+}
+
+void empty_inventory() {
+    auto world = school();
+    auto& race = world.definitions.at({Kind::race, 7}).image;
+    test_data::put16(race, 54, 96);
+    test_data::put16(race, 76, 20);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    for (auto word : {"i", "INVE", "inven", "inventory"}) {
+        if (render(scout.command(word), false) != "Inventory: empty\nKeys: none\nWeight: 0/1152\n" ||
+            Explorer(pack).command(word).event != Event::unknown) {
+            throw std::runtime_error("a new character has empty inventory and race-adjusted carrying capacity");
+        }
+    }
+    for (auto word : {"ke", "key", "keys"}) {
+        if (render(scout.command(word), false) != "Keys: none\n" || Explorer(pack).command(word).event != Event::unknown) {
+            throw std::runtime_error("list only carried keys for characters");
+        }
+    }
+    for (auto word : {"in", "inv", "k", "i extra", "keys n"}) {
+        if (scout.command(word).event != Event::unknown) {
+            throw std::runtime_error("reserve competing shortcuts and reject trailing inventory arguments");
+        }
+    }
+}
+
+Bytes& add_item(nextmud::World& world, std::uint32_t id, std::string_view name) {
+    auto& item = world.definitions[{Kind::item, id}].image;
+    item.resize(1072);
+    test_data::put32(item, 0, id);
+    std::ranges::copy(name, item.data() + 173);
+    test_data::put16(item, 754, 10);
+    test_data::put16(item, 798, 0xffff);
+    test_data::put16(item, 926, 1);
+    return item;
+}
+
+nextmud::World store() {
+    auto world = school();
+    add_item(world, 10, "Blue Gem");
+    auto& key = add_item(world, 11, "Iron Key");
+    test_data::put16(key, 756, 7);
+    test_data::put16(key, 798, 2);
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    test_data::put32(pond, 0x470 + 16 * 4, 10);
+    test_data::put16(pond, 0x4b4 + 16 * 2, 0xffff);
+    test_data::put32(pond, 0x5cc, 11);
+    return world;
+}
+
+void room_items() {
+    auto world = store();
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    test_data::put32(pond, 0x5cc + 4, 11); // Repeat placement.
+    test_data::put32(pond, 0x5cc + 8, 10); // Already visible.
+    add_item(world, 12, "Veil");
+    test_data::put32(pond, 0x4d8 + 14 * 4, 12);
+    test_data::put32(pond, 0x5cc + 9 * 4, 12); // Already hidden.
+    test_data::put16(add_item(world, 13, "Anchor"), 926, 0);
+    test_data::put32(pond, 0x5cc + 12, 13);
+    test_data::put16(add_item(world, 14, "Limited"), 6, 1);
+    test_data::put32(pond, 0x5cc + 16, 14);
+    add_item(world, 15, "Bad\x1b[2J");
+    test_data::put32(pond, 0x470, 15);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    const std::string view = "Pond\nItems: Blue Gem, Iron Key\nExits: north, northeast\n";
+    if (render(scout.command("l"), false) != view || render(scout.command(""), false) != view ||
+        render(scout.command("l"), true).find("\x1b[0;36mItems: Blue Gem, Iron Key\x1b[0m\n") == std::string::npos ||
+        render(scout.command("exits"), false) != "Exits: north, northeast\n" ||
+        render(Explorer(pack).command("l"), false) != "Pond\nExits: north, northeast\n" ||
+        scout.command("n").name != "Ridge" || render(scout.command("l s"), false) != view) {
+        throw std::runtime_error("show safe floor items and seed missing visible placements once, not hidden items");
+    }
+}
+
+void pickup() {
+    const Pack pack(encode_pack(store()));
+    Explorer scout(pack, trainee);
+    Explorer other(pack, trainee);
+    if (render(scout.command("G Blue Gem"), false) != "You take Blue Gem.\n" ||
+        render(scout.command("i"), false) != "Inventory: Blue Gem\nKeys: none\nWeight: 10/960\n" ||
+        render(scout.command("ge ir"), false) != "You take Iron Key.\n" ||
+        render(scout.command("keys"), false) != "Keys: Iron Key (2 charges)\n" ||
+        scout.command("get iron key").event != Event::unavailable || !scout.command("l").items.empty() ||
+        scout.command("n").name != "Ridge" || !scout.command("s").items.empty() ||
+        render(scout.command("i"), false) != "Inventory: Blue Gem\nKeys: Iron Key (2 charges)\nWeight: 20/960\n" ||
+        other.command("l").items.size() != 2 || Explorer(pack, trainee).command("l").items.size() != 2 ||
+        Explorer(pack).command("get blue gem").event != Event::unknown || scout.command("get").event != Event::unknown) {
+        throw std::runtime_error("pick up a floor item and a placed key once in this session, retaining charges");
+    }
+}
+
+void drop_across_maps() {
+    auto world = store();
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    test_data::put32(pond, 0x5cc, 0);
+    test_data::put32(pond, 0x470, 11);
+    test_data::put16(pond, 0x4b4, 1); // One remaining, not the definition's two.
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    if (scout.command("get iron key").event != Event::taken || scout.command("ne").name != "Grove" ||
+        scout.command("dr iron").event != Event::unknown || scout.command("drop").event != Event::unknown ||
+        render(scout.command("DRO iron"), false) != "You drop Iron Key.\n" ||
+        scout.command("drop iron").event != Event::unavailable ||
+        render(scout.command("i"), false) != "Inventory: empty\nKeys: none\nWeight: 0/960\n" ||
+        scout.command("sw").items != std::vector<std::string>{"Blue Gem"} ||
+        scout.command("ne").items != std::vector<std::string>{"Iron Key"} ||
+        scout.command("get iron").event != Event::taken ||
+        render(scout.command("ke"), false) != "Keys: Iron Key (1 charge)\n" ||
+        render(scout.command("drop iron key"), false) != "You drop Iron Key.\n" ||
+        !Explorer(pack, trainee).command("ne").items.empty()) {
+        throw std::runtime_error("drop into the current map only and preserve remaining charges through pickup");
+    }
+}
+
+void stacked_items() {
+    auto world = store();
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    test_data::put16(pond, 0x574 + 16 * 2, 1); // Two copies share one floor slot.
+    test_data::put16(world.definitions.at({Kind::item, 10}).image, 754, 480);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    const auto initial = "Pond\nItems: 2 Blue Gem, Iron Key\nExits: north, northeast\n";
+    if (render(scout.command("l"), false) != initial || scout.command("get blue").event != Event::taken ||
+        scout.command("l").items != std::vector<std::string>{"Blue Gem", "Iron Key"} ||
+        scout.command("drop blue").event != Event::dropped || render(scout.command("l"), false) != initial ||
+        scout.command("get blue").event != Event::taken || scout.command("get blue").event != Event::taken ||
+        scout.command("get blue").event != Event::unavailable || scout.command("get iron").event != Event::full ||
+        scout.command("l").items != std::vector<std::string>{"Iron Key"} ||
+        render(scout.command("i"), false) != "Inventory: Blue Gem, Blue Gem\nKeys: none\nWeight: 960/960\n") {
+        throw std::runtime_error("move one copy at a time, preserve a stack and reject excess weight atomically");
+    }
+}
+
+void transfer_conflicts() {
+    auto world = store();
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    auto& ridge = world.definitions.at({Kind::room, 1, 2}).image;
+    add_item(world, 12, "Blue Glass");
+    test_data::put32(pond, 0x470, 12);
+    test_data::put16(add_item(world, 13, "Anchor"), 926, 0);
+    test_data::put32(pond, 0x470 + 4, 13);
+    test_data::put16(add_item(world, 14, "Relic"), 6, 1);
+    test_data::put32(pond, 0x470 + 8, 14);
+    add_item(world, 15, "BLUE GEM");
+    test_data::put32(ridge, 0x470, 15);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    const auto before = scout.command("l").items;
+    for (auto input : {"get blue", "get anchor", "get relic", "get missing"}) {
+        if (scout.command(input).event != Event::unavailable || scout.command("l").items != before) {
+            throw std::runtime_error("do not take ambiguous, fixed or globally limited items");
+        }
+    }
+    if (scout.command("g blue gem").event != Event::taken || scout.command("n").name != "Ridge" ||
+        scout.command("g blue gem").event != Event::unavailable || scout.command("drop blue").event != Event::unavailable ||
+        scout.command("l").items != std::vector<std::string>{"BLUE GEM"} ||
+        render(scout.command("i"), false) != "Inventory: Blue Gem\nKeys: none\nWeight: 10/960\n") {
+        throw std::runtime_error("avoid trapping different item IDs behind indistinguishable names on transfer");
+    }
+}
+
+nextmud::World vault() {
+    auto world = store();
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    auto& vault = add_room(world, {1, 3}, "Vault");
+    test_data::put32(pond, 0x338 + 3 * 4, 3);
+    test_data::put16(pond, 0x360 + 3 * 2, 2);
+    test_data::put32(pond, 0x374 + 3 * 4, 11);
+    test_data::put16(pond, 0x39c + 3 * 2, 2);
+    test_data::put32(vault, 0x338 + 2 * 4, 1);
+    test_data::put16(vault, 0x360 + 2 * 2, 2);
+    test_data::put32(vault, 0x374 + 2 * 4, 11);
+    test_data::put16(vault, 0x39c + 2 * 2, 2);
+    return world;
+}
+
+void key_door() {
+    auto world = vault();
+    auto& spare = add_item(world, 12, "Brass Key");
+    test_data::put16(spare, 756, 7);
+    test_data::put32(world.definitions.at({Kind::room, 1, 1}).image, 0x5cc + 4, 12);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    if (scout.command("use iron key w").event != Event::unavailable ||
+        scout.command("g brass").event != Event::taken || scout.command("use brass w").event != Event::unavailable ||
+        scout.command("open w").event != Event::locked || scout.command("pi w").event != Event::unavailable ||
+        scout.command("g iron").event != Event::taken || scout.command("use iron n").event != Event::unavailable ||
+        scout.command("us iron key west").event != Event::unlocked || scout.command("w").event != Event::closed_door ||
+        scout.command("use iron w").event != Event::unavailable ||
+        render(scout.command("keys"), false) != "Keys: Brass Key, Iron Key (1 charge)\n" ||
+        scout.command("open w").event != Event::opened || scout.command("l w").name != "Vault" ||
+        render(scout.command("w"), false) != "Vault\nExits: open door east\n" ||
+        scout.command("close e").event != Event::closed || scout.command("open e").event != Event::opened ||
+        scout.command("e").name != "Pond" || Explorer(pack, trainee).command("open w").event != Event::locked ||
+        Explorer(pack).command("w").event != Event::blocked) {
+        throw std::runtime_error("a carried matching key spends one charge to unlock both sides without opening");
+    }
+}
+
+void key_charges() {
+    for (int remaining : {-1, 0, 1}) {
+        auto world = vault();
+        auto& key = world.definitions.at({Kind::item, 11}).image;
+        test_data::put16(key, 798, static_cast<std::uint16_t>(remaining));
+        test_data::put16(key, 758, 119);
+        const Pack pack(encode_pack(world));
+        Explorer scout(pack, trainee);
+        const auto expected = remaining == 0 ? Event::unavailable : Event::unlocked;
+        if (scout.command("g iron").event != Event::taken || scout.command("us w").event != Event::unknown ||
+            scout.command("use iron key st").event != Event::unknown || scout.command("use iron w").event != expected ||
+            scout.command("op w").event != (remaining ? Event::opened : Event::locked)) {
+            throw std::runtime_error("only use a charged or reusable key on a valid direction");
+        }
+        const auto contents = render(scout.command("i"), false);
+        if ((remaining == 1 && contents != "Inventory: empty\nKeys: none\nWeight: 0/960\n") ||
+            (remaining == 0 && contents != "Inventory: empty\nKeys: Iron Key (0 charges)\nWeight: 10/960\n") ||
+            (remaining == -1 && contents != "Inventory: empty\nKeys: Iron Key\nWeight: 10/960\n")) {
+            throw std::runtime_error("the last charge consumes the key and frees its weight");
+        }
+    }
+}
+
+void duplicate_keys() {
+    auto world = vault();
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    test_data::put32(pond, 0x470, 11); // Spent key in slot zero.
+    test_data::put32(pond, 0x470 + 4, 11);
+    test_data::put16(pond, 0x4b4 + 2, 0xfffe); // Use the definition's two charges.
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    if (scout.command("get iron").event != Event::taken || scout.command("get iron").event != Event::taken ||
+        scout.command("use iron w").event != Event::unlocked ||
+        render(scout.command("keys"), false) != "Keys: Iron Key (0 charges), Iron Key (1 charge)\n") {
+        throw std::runtime_error("a spent key must not mask a usable copy with the same ID");
+    }
+}
+
+void restricted_keys() {
+    for (int field = 0; field < 7; ++field) {
+        auto world = vault();
+        auto& key = world.definitions.at({Kind::item, 11}).image;
+        auto& room = world.definitions.at({Kind::room, 1, 3}).image;
+        switch (field) {
+        case 0: test_data::put32(room, 0x374 + 8, 10); break; // Different key.
+        case 1: test_data::put32(room, 0x3d8 + 8, 1); break; // Timer or gate.
+        case 2: test_data::put16(room, 0x5fa, 1); break;
+        case 3: test_data::put16(key, 756, 3); break; // Ordinary item.
+        case 4: test_data::put16(key, 804, 1); break; // Use restrictions.
+        case 5: test_data::put16(key, 758 + 38, 28); break; // Unsupported ability.
+        case 6: key[1066] = 1; break; // Special depletion.
+        default: throw std::logic_error("unknown key fixture");
+        }
+        const Pack pack(encode_pack(world));
+        Explorer scout(pack, trainee);
+        (void)scout.command("get iron");
+        const auto before = render(scout.command("i"), false);
+        if (scout.command("use iron w").event != Event::unavailable || scout.command("w").event != Event::blocked ||
+            render(scout.command("exits"), false) != "Exits: north, northeast\n" ||
+            render(scout.command("i"), false) != before || scout.location() != start) {
+            throw std::runtime_error("unsupported keyed exits stay undisclosed and never consume charges");
+        }
+    }
+}
+
+void inventory_limits() {
+    for (bool key : {false, true}) {
+        auto world = store();
+        auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+        auto& ridge = world.definitions.at({Kind::room, 1, 2}).image;
+        auto& item = world.definitions.at({Kind::item, 10}).image;
+        test_data::put16(item, 754, 0);
+        test_data::put16(item, 756, key ? 7 : 0);
+        const int limit = key ? 50 : 100;
+        test_data::put16(pond, 0x574 + 16 * 2, static_cast<std::uint16_t>(limit));
+        for (std::size_t i = 0; i < 17; ++i) {
+            test_data::put32(ridge, 0x470 + 4 * i, 11);
+        }
+        const Pack pack(encode_pack(world));
+        Explorer scout(pack, trainee);
+        for (int i = 0; i < limit; ++i) {
+            if (scout.command("g blue").event != Event::taken) {
+                throw std::runtime_error("an available slot must accept a weightless item");
+            }
+        }
+        const auto before = render(scout.command("i"), false);
+        if (scout.command("g blue").event != Event::full || scout.command("n").items.size() != 17 ||
+            scout.command("drop blue").event != Event::floor_full || render(scout.command("i"), false) != before ||
+            scout.command("s").items != std::vector<std::string>{"Blue Gem", "Iron Key"} ||
+            scout.command("drop blue").event != Event::dropped ||
+            scout.command("g blue").event != Event::taken) {
+            throw std::runtime_error("full inventory or floor leaves the original owner and count intact");
+        }
     }
 }
 
@@ -899,6 +1196,17 @@ int main() {
     try {
         look();
         character_stats();
+        empty_inventory();
+        room_items();
+        pickup();
+        drop_across_maps();
+        stacked_items();
+        transfer_conflicts();
+        key_door();
+        key_charges();
+        duplicate_keys();
+        restricted_keys();
+        inventory_limits();
         status_shortcuts();
         ambiguous_character();
         picklocks_skill();

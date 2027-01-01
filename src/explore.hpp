@@ -1,6 +1,7 @@
 #pragma once
 
 #include "character.hpp"
+#include "inventory.hpp"
 #include "room.hpp"
 
 #include <map>
@@ -12,7 +13,8 @@ namespace nextmud {
 
 enum class Event {
     room, exits, brief, verbose, stats, blocked, locked, closed_door, pick_failed, unlocked, opened, closed,
-    search_miss, discovered, help, topics, resource, unavailable, quit, unknown
+    search_miss, discovered, inventory, taken, dropped, full, floor_full,
+    help, topics, resource, unavailable, quit, unknown
 };
 
 struct Reply {
@@ -21,6 +23,7 @@ struct Reply {
     std::vector<std::string> lines{};
     std::vector<std::string> exits{};
     std::vector<std::uint8_t> body{};
+    std::vector<std::string> items{};
 };
 
 inline constexpr std::size_t max_command = 256;
@@ -42,7 +45,7 @@ public:
 private:
     enum class View { full, brief, exits };
     enum class Door { locked, closed, open };
-    [[nodiscard]] Reply describe(archive::Bytes room, View view = View::full) const;
+    [[nodiscard]] Reply describe(archive::Bytes room, View view = View::full);
     [[nodiscard]] Door state(DoorKey key) const;
     [[nodiscard]] Reply operate(DoorKey key, std::string_view verb, std::int16_t modifier);
     const Pack& pack_;
@@ -50,6 +53,7 @@ private:
     Record room_;
     bool brief_{};
     std::optional<Character> character_;
+    Inventory inventory_;
     std::map<DoorKey, Door> doors_;
     std::set<std::pair<RoomId, std::size_t>> discoveries_; // One side only, unlike a door.
 };

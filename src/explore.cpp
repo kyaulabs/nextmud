@@ -44,6 +44,7 @@ std::string_view command_name(std::string_view token) {
         {"look", 1}, {"exits", 3}, {"map", 2}, {"help", 3, "?"}, {"status", 2, "stats"},
         {"brief", 3}, {"quiet", 2}, {"verbose", 4}, {"quit", 4, "q"}, {"x", 1},
         {"picklock", 2}, {"open", 2}, {"close", 2}, {"search", 3},
+        {"inventory", 4, "i"}, {"keys", 2}, {"get", 1}, {"drop", 3}, {"use", 2},
     };
     for (const auto& word : commands) {
         if (word.matches(token)) {
@@ -63,7 +64,9 @@ bool has_spell(archive::Bytes image) {
 }
 
 bool simple_lock(archive::Bytes image, const Exit& exit) {
-    return exit.target.room && exit.type == 7 && exit.first == 2 && !exit.trailing_parameters && !has_spell(image);
+    const bool ordinary = exit.type == 7 && exit.first == 2;
+    const bool keyed = exit.type == 2 && exit.first && exit.second == 2;
+    return exit.target.room && (ordinary || keyed) && !exit.trailing_parameters && !has_spell(image);
 }
 
 int percent_roll() {
@@ -113,7 +116,10 @@ std::optional<DoorKey> paired_door(const Pack& pack, archive::Bytes image, std::
     }
     const auto other = room_at(pack, exit.target);
     const auto back = room_exit(other.image, opposite[slot]);
-    if (back.target != here || !simple_lock(other.image, back)) {
+    if (back.target != here || back.type != exit.type || !simple_lock(other.image, back)) {
+        return std::nullopt;
+    }
+    if (exit.type == 2 && (back.first != exit.first || !Inventory::simple_key(pack, exit.first))) {
         return std::nullopt;
     }
     return here < exit.target ? DoorKey{here, slot} : DoorKey{exit.target, opposite[slot]};
@@ -150,7 +156,8 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
         for (std::size_t slot = 0; !candidate && slot < std::size(directions); ++slot) {
             const auto exit = room_exit(room.image, slot);
             candidate = practice == Practice::search ? searchable(pack, room.image, slot, exit)
-                                                    : exit.second > 0 && paired_door(pack, room.image, slot, exit);
+                                                    : exit.type == 7 && exit.second > 0 &&
+                                                      paired_door(pack, room.image, slot, exit);
         }
         if ((candidate || !fallback) && round_trip(pack, room.image, id)) {
             if (candidate) {
@@ -167,7 +174,7 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
 
 } // namespace
 
-Reply Explorer::describe(archive::Bytes room, View view) const {
+Reply Explorer::describe(archive::Bytes room, View view) {
     Reply reply{view == View::exits ? Event::exits : Event::room};
     for (std::size_t i = 0; i < std::size(directions); ++i) {
         const auto exit = room_exit(room, i);
@@ -184,6 +191,9 @@ Reply Explorer::describe(archive::Bytes room, View view) const {
     }
     if (view == View::exits) {
         return reply;
+    }
+    if (character_) {
+        reply.items = inventory_.visible(pack_, room);
     }
     reply.name = text(room.subspan(261, 53));
     if (view == View::brief) {
@@ -362,9 +372,19 @@ Reply Explorer::command(std::string_view input) {
     const bool looking = verb == "look";
     const bool operating = character_ && (verb == "open" || verb == "close" || verb == "picklock");
     const bool searching = character_ && verb == "search";
-    const bool directional = looking || operating || searching;
+    const bool using_key = character_ && verb == "use";
+    const bool directional = looking || operating || searching || using_key;
+    if (character_ && verb == "get" && !argument.empty()) {
+        return inventory_.take(pack_, room_.image, argument, character_->capacity);
+    }
+    if (character_ && verb == "drop" && !argument.empty()) {
+        return inventory_.drop(pack_, room_.image, argument);
+    }
     if (!argument.empty() && !directional && verb != "help") {
         return {Event::unknown};
+    }
+    if (character_ && (verb == "inventory" || verb == "keys")) {
+        return inventory_.list(verb == "keys", character_->capacity);
     }
     if (character_ && verb == "status") {
         const auto& c = *character_;
@@ -406,7 +426,16 @@ Reply Explorer::command(std::string_view input) {
     if (searching && argument.empty()) {
         return {Event::unavailable}; // Searching for items is separate from directional searches.
     }
-    const auto direction = directional ? argument : token;
+    auto direction = directional ? argument : token;
+    std::string_view key_name;
+    if (using_key) {
+        const auto split = argument.find_last_of(" \t");
+        if (split == argument.npos) {
+            return {Event::unknown};
+        }
+        key_name = trim(argument.substr(0, split));
+        direction = argument.substr(split + 1);
+    }
     for (std::size_t i = 0; i < std::size(directions); ++i) {
         if (!directions[i].matches(direction)) {
             continue;
@@ -422,8 +451,22 @@ Reply Explorer::command(std::string_view input) {
             return {found ? Event::discovered : Event::search_miss, std::string(directions[i].name)};
         }
         const auto key = character_ ? paired_door(pack_, room_.image, i, exit) : std::nullopt;
+        if (using_key) {
+            if (!key || exit.type != 2 || state(*key) != Door::locked) {
+                return {Event::unavailable};
+            }
+            auto& door = doors_.try_emplace(*key, Door::locked).first->second;
+            if (!inventory_.use_key(key_name, exit.first)) {
+                return {Event::unavailable};
+            }
+            door = Door::closed;
+            return {Event::unlocked};
+        }
         if (operating) {
-            return key ? operate(*key, verb, exit.second) : Reply{Event::unavailable};
+            if (!key || (verb == "picklock" && exit.type != 7)) {
+                return {Event::unavailable};
+            }
+            return operate(*key, verb, exit.second);
         }
         if (key && state(*key) != Door::open) {
             return {Event::closed_door};
