@@ -17,8 +17,12 @@ struct Character {
     std::string profession;
     static constexpr int level = 1;
     int intellect;
+    int willpower;
     int agility;
+    int charm;
+    int perception;
     int picklocks{};
+    [[nodiscard]] bool can_find_exit(int roll) const;
     [[nodiscard]] bool can_pick(std::int16_t modifier, int roll) const {
         return picklocks > 0 && roll >= 0 && roll < 100 && roll < picklocks + modifier;
     }

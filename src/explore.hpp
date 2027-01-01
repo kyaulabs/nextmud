@@ -5,13 +5,14 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <utility>
 
 namespace nextmud {
 
 enum class Event {
     room, exits, brief, verbose, stats, blocked, locked, closed_door, pick_failed, unlocked, opened, closed,
-    help, topics, resource, unavailable, quit, unknown
+    search_miss, discovered, help, topics, resource, unavailable, quit, unknown
 };
 
 struct Reply {
@@ -25,6 +26,8 @@ struct Reply {
 inline constexpr std::size_t max_command = 256;
 using DoorKey = std::pair<RoomId, std::size_t>; // Lower room ID and its direction slot.
 
+enum class Practice { doors, search };
+
 // One transient session. The verified pack must outlive the session.
 class Explorer {
 public:
@@ -32,8 +35,8 @@ public:
     Explorer(Pack&&) = delete;
     Explorer(const Pack& pack, RoomId start);
     Explorer(Pack&&, RoomId) = delete;
-    Explorer(const Pack& pack, CharacterChoice choice);
-    Explorer(Pack&&, CharacterChoice) = delete;
+    Explorer(const Pack& pack, CharacterChoice choice, Practice practice = Practice::doors);
+    Explorer(Pack&&, CharacterChoice, Practice = Practice::doors) = delete;
     [[nodiscard]] RoomId location() const { return location_; }
     [[nodiscard]] Reply command(std::string_view input);
 private:
@@ -48,6 +51,7 @@ private:
     bool brief_{};
     std::optional<Character> character_;
     std::map<DoorKey, Door> doors_;
+    std::set<std::pair<RoomId, std::size_t>> discoveries_; // One side only, unlike a door.
 };
 
 } // namespace nextmud

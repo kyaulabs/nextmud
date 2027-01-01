@@ -18,7 +18,10 @@ Character::Character(const Pack& pack, CharacterChoice choice) {
     race = name(lineage);
     profession = name(role);
     intellect = archive::u16(lineage.image, 32);
+    willpower = archive::u16(lineage.image, 34);
     agility = archive::u16(lineage.image, 40);
+    charm = archive::u16(lineage.image, 42);
+    perception = (5 * intellect + 2 * willpower + charm) / 8;
 
     bool granted = false;
     int adjustment = 0;
@@ -26,9 +29,12 @@ Character::Character(const Pack& pack, CharacterChoice choice) {
     const auto abilities = [&](archive::Bytes image, Layout layout) {
         for (std::size_t i = 0; i < 10; ++i) {
             const auto id = archive::u16(image, layout.ids + 2 * i);
-            if (id == 37 || id == 180) {
+            const auto value = static_cast<std::int16_t>(archive::u16(image, layout.values + 2 * i));
+            if (id == 77) {
+                perception += value;
+            } else if (id == 37 || id == 180) {
                 granted |= id == 37; // 180 modifies an existing skill only.
-                adjustment += static_cast<std::int16_t>(archive::u16(image, layout.values + 2 * i));
+                adjustment += value;
             }
         }
     };
@@ -38,6 +44,10 @@ Character::Character(const Pack& pack, CharacterChoice choice) {
         const int base = 2 * (intellect + agility + 10 * level) / 7;
         picklocks = std::max(0, base + adjustment);
     }
+}
+
+bool Character::can_find_exit(int roll) const {
+    return roll >= 0 && roll < 100 && roll < std::max(3, perception - 15);
 }
 
 } // namespace nextmud
