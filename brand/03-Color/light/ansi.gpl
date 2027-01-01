@@ -1,0 +1,20 @@
+GIMP Palette
+Name: NextMUD light ANSI
+Columns: 8
+#
+ 33  37  42  black
+172  50  31  red
+ 34  99  62  green
+131  81  24  yellow
+ 49  83 141  blue
+120  60 128  magenta
+ 20  97  99  cyan
+ 66  77  80  white
+ 88 104 105  brightBlack
+186  42  24  brightRed
+  0 113  62  brightGreen
+151  88   0  brightYellow
+ 35  74 197  brightBlue
+154  38 123  brightMagenta
+  0 105 106  brightCyan
+ 21  32  36  brightWhite

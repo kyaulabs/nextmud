@@ -1,0 +1,14 @@
+GIMP Palette
+Name: NextMUD dark
+Columns: 8
+#
+ 27  29  31  bg
+247 239 218  ink
+241 114  67  red
+237 188 111  gold
+181 193 190  muted
+ 38  41  43  panel
+ 69  76  76  line
+ 47  78  75  soft
+ 27  29  31  onaccent
+132 203 185  pine
