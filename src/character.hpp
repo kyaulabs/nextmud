@@ -9,6 +9,11 @@ struct CharacterChoice {
     std::string_view profession;
 };
 
+struct Health {
+    int current{};
+    int maximum{};
+};
+
 // A level-one exploration character, not saved account data.
 struct Character {
     Character(const Pack& pack, CharacterChoice choice);
@@ -18,10 +23,12 @@ struct Character {
     static constexpr int level = 1;
     int intellect;
     int willpower;
+    int strength;
     int agility;
     int charm;
     int perception;
     int capacity;
+    Health health;
     int picklocks{};
     [[nodiscard]] bool can_find_exit(int roll) const;
     [[nodiscard]] bool can_pick(std::int16_t modifier, int roll) const {

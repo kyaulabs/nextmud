@@ -42,8 +42,8 @@ constexpr Word directions[]{
 std::string_view command_name(std::string_view token) {
     constexpr Word commands[]{
         {"look", 1}, {"exits", 3}, {"map", 2}, {"help", 3, "?"}, {"status", 2, "stats"},
-        {"brief", 3}, {"quiet", 2}, {"verbose", 4}, {"quit", 4, "q"}, {"x", 1},
-        {"picklock", 2}, {"open", 2}, {"close", 2}, {"lock", 3}, {"search", 3},
+        {"health", 2}, {"brief", 3}, {"quiet", 2}, {"verbose", 4}, {"quit", 4, "q"}, {"x", 1},
+        {"picklock", 2}, {"open", 2}, {"close", 2}, {"lock", 3}, {"bash", 3}, {"search", 3},
         {"inventory", 4, "i"}, {"keys", 2}, {"get", 1}, {"drop", 3}, {"use", 2},
     };
     for (const auto& word : commands) {
@@ -70,11 +70,6 @@ bool simple_door(archive::Bytes image, const Exit& exit) {
     const bool keyed = exit.type == 2 && exit.first && exit.second == 2;
     const bool gate = exit.type == gate_type && (exit.first == 0 || exit.first == 2);
     return exit.target.room && (ordinary || keyed || gate) && !exit.trailing_parameters && !has_spell(image);
-}
-
-int percent_roll() {
-    std::random_device random;
-    return std::uniform_int_distribution<int>(0, 99)(random);
 }
 
 constexpr std::size_t opposite[]{1, 0, 3, 2, 7, 6, 5, 4, 9, 8};
@@ -341,9 +336,22 @@ Explorer::Explorer(const Pack& pack) : Explorer(pack, starting_room(pack)) {}
 Explorer::Explorer(const Pack& pack, RoomId start)
     : pack_(pack), location_(start), room_(room_at(pack, start)) {}
 
-Explorer::Explorer(const Pack& pack, CharacterChoice choice, Practice practice)
+Explorer::Explorer(const Pack& pack, CharacterChoice choice, Practice practice, Roll roller)
     : Explorer(pack, starting_room(pack, practice)) {
     character_.emplace(pack, choice);
+    roll_ = roller;
+}
+
+int Explorer::roll(int upper) const {
+    if (!roll_) {
+        std::random_device random;
+        return std::uniform_int_distribution<int>(0, upper - 1)(random);
+    }
+    const int result = roll_(upper);
+    if (result < 0 || result >= upper) {
+        throw std::out_of_range("invalid exploration roll");
+    }
+    return result;
 }
 
 Explorer::Door Explorer::state(DoorKey key, const Exit& exit) const {
@@ -384,11 +392,26 @@ Reply Explorer::operate(DoorKey key, std::string_view verb, const Exit& exit) {
         doors_[key] = Door::locked;
         return {gate ? Event::gate_relocked : Event::relocked};
     }
+    if (character_ && verb == "bash" && exit.type != 2) {
+        const bool success = door != Door::open && roll(100) < character_->strength + exit.second;
+        // Even an already open door reaches the separate injury check.
+        const int damage = roll(100) < 25 ? 1 + roll(3) : 0;
+        Event result = Event::bash_failed;
+        if (door == Door::open) {
+            result = gate ? Event::bash_open_gate : Event::bash_open_door;
+        } else if (success) {
+            doors_[key] = Door::open;
+            result = gate ? Event::gate_bashed : Event::door_bashed;
+        }
+        auto& hp = character_->health;
+        hp.current = std::max(0, hp.current - damage);
+        return {.event = result, .health = hp, .damage = damage};
+    }
     if (character_ && verb == "picklock" && exit.type != 2) {
         if (door != Door::locked) {
             return {gate ? Event::gate_pick_failed : Event::unavailable};
         }
-        if (!character_->can_pick(exit.second, percent_roll())) {
+        if (!character_->can_pick(exit.second, roll(100))) {
             return {gate ? Event::gate_pick_failed : Event::pick_failed};
         }
         doors_[key] = Door::closed;
@@ -398,6 +421,9 @@ Reply Explorer::operate(DoorKey key, std::string_view verb, const Exit& exit) {
 }
 
 Reply Explorer::command(std::string_view input) {
+    if (character_ && character_->health.current == 0) {
+        return {Event::quit};
+    }
     if (input.size() > max_command) {
         return {Event::unknown};
     }
@@ -415,7 +441,8 @@ Reply Explorer::command(std::string_view input) {
     const auto verb = command_name(token);
     const bool looking = verb == "look";
     const bool locking = character_ && verb == "lock";
-    const bool operating = locking || (character_ && (verb == "open" || verb == "close" || verb == "picklock"));
+    const bool operating = character_ && (verb == "open" || verb == "close" || locking ||
+                                          verb == "picklock" || verb == "bash");
     const bool searching = character_ && verb == "search";
     const bool using_key = character_ && verb == "use";
     const bool directional = looking || operating || searching || using_key;
@@ -430,6 +457,9 @@ Reply Explorer::command(std::string_view input) {
     }
     if (character_ && (verb == "inventory" || verb == "keys")) {
         return inventory_.list(verb == "keys", character_->capacity);
+    }
+    if (character_ && verb == "health") {
+        return {.event = Event::health, .health = character_->health};
     }
     if (character_ && verb == "status") {
         const auto& c = *character_;
@@ -489,7 +519,7 @@ Reply Explorer::command(std::string_view input) {
         if (searching) {
             const auto side = std::pair{location_, i};
             const bool found = !discoveries_.contains(side) && searchable(pack_, room_.image, i, exit) &&
-                               character_->can_find_exit(percent_roll());
+                               character_->can_find_exit(roll(100));
             if (found) {
                 discoveries_.insert(side);
             }

@@ -5,7 +5,7 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 2, remaining door mechanics.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 2, supplementary room descriptions.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
 [Import and standalone verification](../setup.md#import-and-verify-a-world-pack)
@@ -174,8 +174,13 @@ useful diagnostic and a nonzero exit status.
   and gates from either permitted side. All 75 skilled stock combinations
   relocked a door, picked it again and returned. Synthetic tests cover key
   doors, asymmetric modifiers and hidden exits.
-- **Pending.** Verify [movement restrictions](compatibility.md#local-exploration),
-  other gate, key and door types, bashing, timed resets and other hidden exit forms.
+- **Complete for temporary HP and directional bashing.** Characters can bash
+  simple ordinary doors and gates. Damage reduces HP and zero ends the session.
+  Local checks covered all 195 combinations and 39,000 controlled attempts.
+  Regeneration, combat and respawns remain in Phase 5.
+- **Pending.** Render bundled supplementary room descriptions. Verify
+  [movement restrictions](compatibility.md#local-exploration), other gate,
+  key and door types, timed resets and other hidden exit forms.
   Test changes to access rules on synthetic worlds before enabling them on stock packs.
 
 **Acceptance:** A repeatable console transcript traverses linked rooms, discovers
