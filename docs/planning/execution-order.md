@@ -5,7 +5,7 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 2, supplementary room descriptions.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 2, movement restrictions.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
 [Import and standalone verification](../setup.md#import-and-verify-a-world-pack)
@@ -178,8 +178,11 @@ useful diagnostic and a nonzero exit status.
   simple ordinary doors and gates. Damage reduces HP and zero ends the session.
   Local checks covered all 195 combinations and 39,000 controlled attempts.
   Regeneration, combat and respawns remain in Phase 5.
-- **Pending.** Render bundled supplementary room descriptions. Verify
-  [movement restrictions](compatibility.md#local-exploration), other gate,
+- **Complete for bundled house descriptions.** Full views repeat the house
+  title and short views omit the body. Local checks matched 52 references
+  to 47 embedded files and verified the fallback for 83 missing files.
+  `--practice-house` starts at a resolved house with a return route.
+- **Pending.** Verify [movement restrictions](compatibility.md#local-exploration), other gate,
   key and door types, timed resets and other hidden exit forms.
   Test changes to access rules on synthetic worlds before enabling them on stock packs.
 

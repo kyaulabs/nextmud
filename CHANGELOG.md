@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.17.0) [0.17.0](https://github.com/kyaulabs/nextmud/compare/v0.16.1...v0.17.0) - (2027-01-02)
+
+### 🚀 Features
+
+- [Console] Display bundled house descriptions ([0ecd137](https://github.com/kyaulabs/nextmud/commit/0ecd137bdb2d28e8fe7a38c322413a78294d172164cb5d26004d72697d89d43d))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.16.1) [0.16.1](https://github.com/kyaulabs/nextmud/compare/v0.16.0...v0.16.1) - (2027-01-02)
 
 ### 🐛 Bug Fixes
