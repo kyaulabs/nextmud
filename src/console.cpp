@@ -287,6 +287,20 @@ std::string render(const Reply& reply, bool color) {
     case Event::opened: return "You open the door.\n";
     case Event::closed: return "You close the door.\n";
     case Event::pick_failed: return "You fail to pick the lock.\n";
+    case Event::gate_already_open: return "The gate was already open.\n";
+    case Event::gate_not_open:
+        line("\x1b[1;31m", "That gate is not open. Closing it will do nothing!");
+        return out;
+    case Event::gate_opened: return "The gate is now open.\n";
+    case Event::gate_closed: return "The gate is now closed.\n";
+    case Event::gate_locked: return "The gate is locked.\n";
+    case Event::gate_unlocked: return "You successfully unlocked the gate.\n";
+    case Event::gate_pick_failed: return "Your skill fails you this time.\n";
+    case Event::blocked_closed_gate:
+    case Event::blocked_locked_gate:
+        // The NT messages differ only in the capitalization of Closed.
+        line("\x1b[1;31m", reply.event == Event::blocked_locked_gate ? "The gate is closed!" : "The gate is Closed!");
+        return out;
     case Event::closed_door:
         line("\x1b[1;31m", "The door is closed.");
         return out;

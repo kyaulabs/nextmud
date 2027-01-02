@@ -13,6 +13,8 @@ namespace nextmud {
 
 enum class Event {
     room, exits, brief, verbose, stats, blocked, locked, closed_door, pick_failed, unlocked, opened, closed,
+    gate_locked, gate_pick_failed, gate_unlocked, gate_opened, gate_closed, gate_already_open, gate_not_open,
+    blocked_locked_gate, blocked_closed_gate,
     search_miss, discovered, inventory, keys, taken, dropped, full, floor_full,
     help, topics, resource, unavailable, quit, unknown
 };
@@ -38,7 +40,7 @@ struct Reply {
 inline constexpr std::size_t max_command = 256;
 using DoorKey = std::pair<RoomId, std::size_t>; // Lower room ID and its direction slot.
 
-enum class Practice { doors, search };
+enum class Practice { doors, search, gate };
 
 // One transient session. The verified pack must outlive the session.
 class Explorer {
@@ -55,8 +57,8 @@ private:
     enum class View { full, brief, exits };
     enum class Door { locked, closed, open };
     [[nodiscard]] Reply describe(archive::Bytes room, View view = View::full);
-    [[nodiscard]] Door state(DoorKey key) const;
-    [[nodiscard]] Reply operate(DoorKey key, std::string_view verb, std::int16_t modifier);
+    [[nodiscard]] Door state(DoorKey key, const Exit& exit) const;
+    [[nodiscard]] Reply operate(DoorKey key, std::string_view verb, const Exit& exit);
     const Pack& pack_;
     RoomId location_;
     Record room_;
