@@ -237,8 +237,28 @@ or IDs. Only these three types may ignore a nonzero third parameter here.
 This admits 31 of 50 class directions, both race directions and 9 of 28 level
 directions in the stock pack. The practice options choose the first room
 with the requested supported exit type, regardless of character eligibility.
-They grant no access. A failed check keeps the character in place. These
-rules do not implement destination room permissions, combat or group movement.
+They grant no access. A failed check keeps the character in place.
+
+**Room entry evidence.** After the exit check, the NT module's `_move_user`
+passes the destination and the source room type to `_user_allowed_in_room`.
+Room type is a `u16` at `0x43C`, independent of exit type. Type 2 compares
+player level with an unsigned maximum at `0x464`. Zero is a cap, unlike
+the open-ended level bounds on type 15 exits. The three stock type 2 rooms
+have limits of 1, 1 and 3. Directional look runs the level check but shows
+the room even after a warning. Movement adds a second denial and stops.
+
+With the module's default arena setting, entry into type 5 from any other
+room type requires at least half maximum HP, rounded down. Look skips this
+check. Of 242 plain exits leading to the 118 stock arena rooms, only three
+start outside. These are static findings, not a live server comparison.
+
+**Room entry policy.** Apply these checks only to temporary characters,
+after checking the route and before moving. Exclude rooms with a cap below
+level one when choosing a character start or an ordinary practice round trip.
+`--practice-arena` starts in a type 0 room outside the arena. Both sides must be spell-free,
+with plain type 0 exits in opposite slots. Practice leaves HP unchanged.
+The console does not model arena settings, combat, retaliation, monster
+generation or recovery. Zero HP still ends the session.
 
 **Command evidence.** The NT module branches on successive letters, ignoring
 case. It assigns an action at specific word endings rather than finding a

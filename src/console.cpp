@@ -194,8 +194,12 @@ std::string render(const Reply& reply, bool color) {
         }
         return out;
     };
+    constexpr std::string_view room_limit = "You have progressed too far for this room.";
     switch (reply.event) {
     case Event::room:
+        if (reply.level_warning) {
+            line("\x1b[1;31m", room_limit);
+        }
         // Strip pack controls before applying the console's own foregrounds.
         line("\x1b[1;36m", reply.name.empty() ? "(Unnamed room)" : display(reply.name, false));
         for (const auto& description : reply.lines) {
@@ -347,6 +351,12 @@ std::string render(const Reply& reply, bool color) {
         return out;
     case Event::closed_door:
         line("\x1b[1;31m", "The door is closed.");
+        return out;
+    case Event::over_room_limit:
+    case Event::low_arena_health:
+        line("\x1b[1;31m", reply.event == Event::over_room_limit ? room_limit :
+                          "You are not healthy enough to enter that room.");
+        line("\x1b[1;31m", "You are not permitted in that room!");
         return out;
     case Event::level_too_low:
         line("\x1b[1;31m", "You have not progressed far enough to go through this exit!");

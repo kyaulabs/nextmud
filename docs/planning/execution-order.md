@@ -5,7 +5,7 @@ indexed binary world pack. Keep the originals unchanged. The independent C++20
 engine loads the world from the pack alone, without Worldgroup, Btrieve or the
 original DLLs. Target 1,024 simultaneous players in one shared world.
 
-**Next: Phase 2, destination room permissions.** The [Phase 0 specification](compatibility.md) covers
+**Next: Phase 2, other door and gate states.** The [Phase 0 specification](compatibility.md) covers
 the offline inputs, pack format, synthetic checks and unverified gameplay rules.
 See the [feasibility study](feasibility.md) for architecture and capacity targets.
 [Import and standalone verification](../setup.md#import-and-verify-a-world-pack)
@@ -187,8 +187,13 @@ useful diagnostic and a nonzero exit status.
   42 supported directions across all 195 race/class combinations. The three
   [practice starts](../setup.md#explore-a-world-pack) produced 223 round
   trips and 362 denials.
-- **Pending.** Verify destination room permissions, other gate, key and
-  door types, timed resets and other hidden exit forms.
+- **Complete for room level caps and arena entry.** The console checks the
+  destination after the exit. At the `--practice-arena` entrance all 195
+  combinations returned at full HP and at the minimum HP. One point below
+  the minimum, all could inspect the arena but none could enter. Only
+  synthetic rooms denied entry on level: all stock caps admit level one.
+- **Pending.** Verify other gate, key and door types, timed resets and
+  other hidden exit forms. Combat-related permissions wait for Phase 5.
   Test changes to access rules on synthetic worlds before enabling them on stock packs.
 
 **Acceptance:** A repeatable console transcript traverses linked rooms, discovers

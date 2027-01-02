@@ -206,6 +206,8 @@ names stop the console before play.
 
 Character sessions prefer a starting room with a return route and a door
 that gives a picking bonus. If none qualifies, the default start applies.
+Characters skip rooms whose level cap is below their level. If every room
+excludes the character, the console reports an error.
 
 * `stats` or `status` (`st`, `sta`, `stat`, `statu`) shows race, class, level,
   Intellect, Willpower, Agility, Charm, Perception and Picklocks.
@@ -302,6 +304,19 @@ For a north exit, try `l n`, then `n`. If admitted, use `s` to return.
 For a downward exit, try `l d`, then `d` and return with `u`. A denial
 leaves you in the starting room. Practice never changes your race, class
 or level.
+
+The destination can also limit entry. If your level exceeds the room's cap,
+you can still look inside. You'll see a warning before the room description.
+To practice the arena health check, start outside an arena:
+
+```sh
+./build/nextmud --pack ./content/world.pack --console --character "$race" "$class" --practice-arena
+```
+
+For a downward entrance, type `he`, `l d`, `d`, then `u` to return. Entry
+requires half your maximum HP rounded down. With 25 maximum HP, 12 is
+enough and 11 is not. Low HP does not block looking in, moving between
+arena rooms or leaving. Arena combat is not enabled.
 
 Use only one practice option at a time. Each requires a character and a
 suitable room. [Unsupported routes](planning/compatibility.md#local-exploration)

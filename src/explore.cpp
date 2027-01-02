@@ -111,8 +111,20 @@ RoomId room_id(archive::Bytes image) {
     return {archive::u32(image, 0), archive::u32(image, 4)};
 }
 
+std::uint16_t room_type(archive::Bytes room) {
+    return archive::u16(room, 0x43c);
+}
+
+bool arena(archive::Bytes room) {
+    return room_type(room) == 5;
+}
+
 bool plain_room(archive::Bytes room) {
-    return !archive::u16(room, 0x43c) && !has_spell(room);
+    return !room_type(room) && !has_spell(room);
+}
+
+bool over_room_limit(archive::Bytes room) {
+    return room_type(room) == 2 && Character::level > archive::u16(room, 0x464);
 }
 
 bool valid_requirement(const Pack& pack, const Exit& exit) {
@@ -217,11 +229,7 @@ std::optional<DoorKey> paired_door(const Pack& pack, archive::Bytes image, std::
 }
 
 bool round_trip(const Pack& pack, archive::Bytes room, RoomId id, std::optional<Practice> practice) {
-    // Do not place house practice in a special room or rely on one for the return trip.
-    const auto eligible = [practice](archive::Bytes image) {
-        return practice != Practice::house || plain_room(image);
-    };
-    if (!eligible(room)) {
+    if ((practice == Practice::house || practice == Practice::arena) && !plain_room(room)) {
         return false;
     }
     for (std::size_t slot = 0; slot < std::size(directions); ++slot) {
@@ -230,7 +238,15 @@ bool round_trip(const Pack& pack, archive::Bytes room, RoomId id, std::optional<
             continue;
         }
         const auto next = room_at(pack, exit.target);
-        if (!eligible(next.image)) {
+        if (practice == Practice::arena) {
+            const auto reverse = room_exit(next.image, opposite[slot]);
+            if (exit.type == 0 && arena(next.image) && !has_spell(next.image) &&
+                reverse.type == 0 && traversable(reverse) && reverse.target == id) {
+                return true;
+            }
+            continue;
+        }
+        if ((practice == Practice::house && !plain_room(next.image)) || (practice && over_room_limit(next.image))) {
             continue;
         }
         for (std::size_t back = 0; back < std::size(directions); ++back) {
@@ -252,10 +268,23 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
     const auto requirement = practice == Practice::class_exit ? class_type :
                              practice == Practice::race_exit ? race_type :
                              practice == Practice::level_exit ? level_type : 0;
+    std::optional<RoomId> first;
     std::optional<RoomId> fallback;
     for (std::size_t i = 0; i < count; ++i) {
         const auto id = pack.room_id(i);
         const auto room = room_at(pack, id);
+        if (practice && over_room_limit(room.image)) {
+            continue;
+        }
+        if (!first) {
+            first = id;
+        }
+        if (practice == Practice::arena) {
+            if (round_trip(pack, room.image, id, practice)) {
+                return id;
+            }
+            continue;
+        }
         if (practice == Practice::house) {
             if (file_description(room.image) && round_trip(pack, room.image, id, practice) &&
                 !house_lines(pack, room.image, 1).empty()) {
@@ -298,7 +327,13 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
     if (practice == Practice::house) {
         throw std::runtime_error("no suitable house practice room in pack");
     }
-    return fallback.value_or(pack.room_id(0));
+    if (practice == Practice::arena) {
+        throw std::runtime_error("no suitable arena practice room in pack");
+    }
+    if (!first) {
+        throw std::runtime_error("no suitable character starting room in pack");
+    }
+    return fallback.value_or(*first);
 }
 
 } // namespace
@@ -692,8 +727,19 @@ Reply Explorer::command(std::string_view input) {
             }
         }
         auto destination = room_at(pack_, exit.target);
+        const bool over_limit = character_ && over_room_limit(destination.image);
         if (looking) {
-            return describe(destination.image);
+            // Directional look reports the room limit but still displays the destination.
+            auto view = describe(destination.image);
+            view.level_warning = over_limit;
+            return view;
+        }
+        if (over_limit) {
+            return {Event::over_room_limit};
+        }
+        if (character_ && arena(destination.image) && !arena(room_.image) &&
+            character_->health.current < character_->health.maximum / 2) {
+            return {Event::low_arena_health};
         }
         room_ = std::move(destination);
         location_ = exit.target;
