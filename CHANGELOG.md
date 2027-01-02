@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.21.0) [0.21.0](https://github.com/kyaulabs/nextmud/compare/v0.20.1...v0.21.0) - (2027-01-02)
+
+### 🚀 Features
+
+- [Console] Support doors and gates with explicit default reset counts ([0eef5a9](https://github.com/kyaulabs/nextmud/commit/0eef5a91ffbab2ab64c766442294da695f7f9324963afad794082992cecd82a4))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.20.1) [0.20.1](https://github.com/kyaulabs/nextmud/compare/v0.20.0...v0.20.1) - (2027-01-02)
 
 ### 🐛 Bug Fixes
