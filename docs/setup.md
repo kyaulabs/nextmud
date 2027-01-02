@@ -213,6 +213,9 @@ excludes the character, the console reports an error.
 Each new character session starts with supported doors and gates locked,
 even if the pack marks them open. They look closed until opened. Waiting
 or revisiting a room does not reset a lock. Quitting discards your changes.
+Ordinary doors and gates with an explicit default reset count of 1 work
+like those with 0. Door and gate practice still prefer the original pairs
+with 0 on both sides.
 
 * `stats` or `status` (`st`, `sta`, `stat`, `statu`) shows race, class, level,
   Intellect, Willpower, Agility, Charm, Perception and Picklocks.

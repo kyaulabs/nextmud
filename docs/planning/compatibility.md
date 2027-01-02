@@ -304,12 +304,17 @@ visit or write it back to the pack. Future saved worlds must restore their
 own state rather than apply fresh-world defaults.
 
 Require reciprocal type 7 exits in opposite slots between distinct rooms.
-Both sides must have the same stored first parameter (0 or 2), with parameters
-three and four zero. Exclude the pair if either room has a nonzero `u16` at
-`0x5FA` or `u32` at `0x600` to avoid unsupported spell effects. The second
-parameter is a signed modifier for the side in use. Of 1,604 stock directions,
-1,110 qualify, including 62 stored as open. The practice start prefers the
-first ordinary round-trip room with a positive modifier on a supported door.
+Both sides must have the same stored first parameter (0 or 2). On each side,
+require parameter three to be 0 or 1 and parameter four to be zero. Exclude
+the pair if either room has a nonzero `u16` at `0x5FA` or `u32` at `0x600` to
+avoid unsupported spell effects. The second parameter is a signed modifier
+for the side in use. Of 1,604 stock directions, 1,164 qualify, including 62
+stored as open.
+
+Door and gate practice prefer a positive local modifier and an independent
+plain round trip. To preserve existing starts, first consider pairs with zero
+on both sides for parameter three, then pairs with an explicit 1 on either
+side. Within each group use pack order.
 
 Picking requires positive skill and a roll strictly below skill plus modifier.
 The original call supplies bounds 0 and 100. NextMUD rolls uniformly from 0
@@ -327,11 +332,15 @@ It decrements the byte first and requeues a nonzero result. The two stock
 type 16 exits supply counts 0 and 2 at preload. Decrementing 0 gives 255.
 Callbacks therefore need not act on exits in deadline order.
 
-Discovering a simple passage queues one side with count 1. A successful pick,
-open or bash on a supported ordinary door or gate queues both sides separately
-with count 1. On expiry the passage can become hidden again. Each door or gate
-side with a positive modifier skips relocking. Of the 555 supported ordinary pairs, 512
-have no positive side, seven have one and 36 have two. Of 55 gate pairs, 54
+Discovering a simple passage queues one side with count 1. On ordinary doors
+and gates, a successful pick, open or bash queues both sides separately.
+Each side uses parameter three (`0x3B0`) with a minimum count of 1. The
+stored values 0 and 1 therefore have the same effect, even on opposite sides
+of a pair. This rule does not apply to the third parameter of key doors.
+
+On expiry a passage can become hidden again. Each door or gate side with a
+positive modifier skips relocking. Of the 582 supported ordinary pairs, 533
+have no positive side, seven have one and 42 have two. Of 59 gate pairs, 58
 have none and one has two.
 
 **Reset policy.** Do not translate 300 ticks into a fixed wall-clock timeout.
@@ -351,8 +360,8 @@ same exit label but different capitalization in the movement denial.
 between distinct rooms with matching stored state 0 or 2. Apply the same
 opposite-slot, trailing-parameter and room spell checks as for ordinary doors.
 Use the door picking rule and shared session state. Do not infer key use,
-timers or mixed door/gate pairs. Of 164 stock directions, 110 start locked,
-including 12 stored as open. The other 54 stay hidden. `--practice-gate`
+timers or mixed door/gate pairs. Of 164 stock directions, 118 start locked,
+including 12 stored as open. The other 46 stay hidden. `--practice-gate`
 requires a locked gate with a positive picking modifier and an independent
 ordinary round trip. It never falls back to a different start.
 
