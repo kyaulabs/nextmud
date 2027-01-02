@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.13.1) [0.13.1](https://github.com/kyaulabs/nextmud/compare/v0.13.0...v0.13.1) - (2027-01-02)
+
+### 🐛 Bug Fixes
+
+- [Console] Match inventory wording and color encumbrance by weight ([7bd6171](https://github.com/kyaulabs/nextmud/commit/7bd6171193f867cd64b9a0be3e6c9a3bf0a9c0bacfde0c8d5ba65b54050ae7d1))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.13.0) [0.13.0](https://github.com/kyaulabs/nextmud/compare/v0.12.1...v0.13.0) - (2027-01-01)
 
 ### 🚀 Features
