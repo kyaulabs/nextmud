@@ -210,8 +210,12 @@ that gives a picking bonus. If none qualifies, the default start applies.
 * `stats` or `status` (`st`, `sta`, `stat`, `statu`) shows race, class, level,
   Intellect, Willpower, Agility, Charm, Perception and Picklocks.
   **`s` always means south.**
-* `inventory` (`i` or `inve` and longer prefixes) shows your items, keys and
-  carried weight against capacity. `keys` (`ke`) lists just your keys.
+* `inventory` (`i` or `inve` and longer prefixes) lists your items and keys.
+  Encumbrance includes key weight and changes as you pick up or drop items.
+  It shows the percentage of capacity used, rounded down: None (0–16%, gray),
+  Light (17–33%, green), Medium (34–66%, yellow) or Heavy (67–100%, red).
+  Wealth stays at zero until the console supports currency.
+* `keys` (`ke`) lists just your keys. Counts show copies, not remaining charges.
 * `get <item>` (`g`) takes one visible, portable item. `drop <item>` (`dro`)
   leaves it in your current room. Use its full name or an unambiguous prefix.
   Fixed objects, hidden items and globally limited items cannot be taken.

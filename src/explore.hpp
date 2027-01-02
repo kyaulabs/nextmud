@@ -13,8 +13,14 @@ namespace nextmud {
 
 enum class Event {
     room, exits, brief, verbose, stats, blocked, locked, closed_door, pick_failed, unlocked, opened, closed,
-    search_miss, discovered, inventory, taken, dropped, full, floor_full,
+    search_miss, discovered, inventory, keys, taken, dropped, full, floor_full,
     help, topics, resource, unavailable, quit, unknown
+};
+
+struct CarriedItem {
+    std::string name;
+    int charges;
+    bool key;
 };
 
 struct Reply {
@@ -24,6 +30,9 @@ struct Reply {
     std::vector<std::string> exits{};
     std::vector<std::uint8_t> body{};
     std::vector<std::string> items{};
+    std::vector<CarriedItem> carried{};
+    int weight{};
+    int capacity{};
 };
 
 inline constexpr std::size_t max_command = 256;
