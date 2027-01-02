@@ -317,7 +317,27 @@ to 99; the original endpoint convention is unverified. Success unlocks without
 opening. Both locked and unlocked doors appear closed until opened. Only open
 doors permit movement and directional inspection. Closing does not relock.
 The session stores changes by the lower room ID and its direction slot, never
-in the pack. Timed resets remain unsupported.
+in the pack.
+
+**Static reset evidence.** The NT module's `_add_exit_to_list` appends a
+room, direction and byte counter to a shared queue. It requests a callback
+in `300 × count` fast ticks. `_background_update_exits` takes
+one entry from the front, not necessarily the one that requested the callback.
+It decrements the byte first and requeues a nonzero result. The two stock
+type 16 exits supply counts 0 and 2 at preload. Decrementing 0 gives 255.
+Callbacks therefore need not act on exits in deadline order.
+
+Discovering a simple passage queues one side with count 1. A successful pick,
+open or bash on a supported ordinary door or gate queues both sides separately
+with count 1. On expiry the passage can become hidden again. Each door or gate
+side with a positive modifier skips relocking. Of the 555 supported ordinary pairs, 512
+have no positive side, seven have one and 36 have two. Of 55 gate pairs, 54
+have none and one has two.
+
+**Reset policy.** Do not translate 300 ticks into a fixed wall-clock timeout.
+`_background_fast` can reschedule without advancing the tick counter. Timing
+and the interaction between one-sided resets and shared locks are unverified.
+Keep manual changes and discoveries in the session without automatic resets.
 
 **Gate evidence.** The NT movement routine blocks a type 11 exit when
 parameter 1 is 1 (closed) or 2 (locked). Directional look follows the ordinary
@@ -447,6 +467,12 @@ It permits ordinary movement routes, open doors and supported gates in any
 state, but not discovered passages.
 These are console defaults, not a full implementation of character preferences
 or prompt modes.
+
+The NT room view and `exits` command both call `_display_visible_exits`.
+Use `Obvious exits:` with comma-separated directions or `NONE!!!` if there
+are no visible exits. `_cmd_look` gives the same uncolored obstruction message
+for ordinary and keyed doors. `_move_user` gives a different denial for key
+doors and capitalizes `Closed` only for an unlocked ordinary door or gate.
 
 **House descriptions.** The NT room display checks for `FILE DESCRIPTION`
 in the first description field (`0x13A`). It passes the filename at `0x181`
