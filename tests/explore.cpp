@@ -401,6 +401,21 @@ void gate_round_trip() {
     }
 }
 
+void relock_gate() {
+    const Pack pack(encode_pack(gatehouse(0)));
+    Explorer smith(pack, {"Hill Folk", "Smith"});
+    const std::string close_first = "You must close the gate before you may lock it.\n";
+    if (render(smith.command("lock w"), false) != "There is no benefit to locking in that direction.\n" ||
+        smith.command("w").name != "Vault" || render(smith.command("loc e"), true) != close_first ||
+        smith.command("cl e").event != Event::gate_closed ||
+        render(smith.command("lock e"), false) != "The gate is now locked.\n" ||
+        render(smith.command("lock e"), false) != close_first || smith.command("l e").name != "Pond" ||
+        smith.command("e").event != Event::blocked_locked_gate || smith.command("op e").event != Event::gate_locked ||
+        Explorer(pack, trainee).command("w").name != "Vault") {
+        throw std::runtime_error("a negative gate modifier allows relocking without skill, not automatic closure");
+    }
+}
+
 void open_gate() {
     const Pack pack(encode_pack(gatehouse(0)));
     Explorer smith(pack, {"Hill Folk", "Smith"});
@@ -440,7 +455,10 @@ void vertical_gate() {
         scout.command("close d").event != Event::gate_closed ||
         render(scout.command("l down"), false).find("closed trap door above") == std::string::npos ||
         scout.command("d").event != Event::blocked_closed_gate ||
-        scout.command("s").name != "Pond" || scout.command("up").event != Event::blocked_closed_gate) {
+        scout.command("s").name != "Pond" || scout.command("up").event != Event::blocked_closed_gate ||
+        scout.command("lock u").event != Event::no_lock_benefit || scout.command("n").name != "Ridge" ||
+        scout.command("loc d").event != Event::gate_relocked || scout.command("s").name != "Pond" ||
+        scout.command("op u").event != Event::gate_locked) {
         throw std::runtime_error("label vertical gates as trap doors and keep parallel exits independent");
     }
 }
@@ -469,7 +487,8 @@ void unsupported_gates() {
         if (render(scout.command("exits"), false) != "Exits: north, northeast\n" ||
             scout.command("look w").event != Event::blocked || scout.command("w").event != Event::blocked ||
             scout.command("pi w").event != Event::unavailable || scout.command("op w").event != Event::unavailable ||
-            scout.command("cl w").event != Event::unavailable || scout.location() != start) {
+            scout.command("cl w").event != Event::unavailable ||
+            render(scout.command("loc w"), false) != "There are no exits to the west!\n" || scout.location() != start) {
             throw std::runtime_error("unsupported gate exposed or usable: " + std::to_string(field));
         }
     }
@@ -496,6 +515,20 @@ void key_door() {
         scout.command("e").name != "Pond" || Explorer(pack, trainee).command("open w").event != Event::locked ||
         Explorer(pack).command("w").event != Event::blocked) {
         throw std::runtime_error("a carried matching key spends one charge to unlock both sides without opening");
+    }
+}
+
+void relock_key_door() {
+    const Pack pack(encode_pack(vault()));
+    Explorer smith(pack, {"Hill Folk", "Smith"});
+    if (smith.command("get iron").event != Event::taken || smith.command("use iron w").event != Event::unlocked ||
+        render(smith.command("lock w"), false) != "The door is now locked.\n" || !key_charges_are(smith, {1}) ||
+        smith.command("op w").event != Event::locked || smith.command("use iron w").event != Event::unlocked ||
+        !smith.command("keys").carried.empty() || smith.command("open w").event != Event::opened ||
+        smith.command("w").name != "Vault" || smith.command("cl e").event != Event::closed ||
+        smith.command("loc e").event != Event::relocked || smith.command("op e").event != Event::locked ||
+        smith.command("use iron e").event != Event::unavailable || smith.command("e").event != Event::closed_door) {
+        throw std::runtime_error("relocking a key door neither spends nor requires a key");
     }
 }
 
@@ -987,12 +1020,39 @@ void search_practice() {
     }
 }
 
+void lock_visibility() {
+    const Pack pack(encode_pack(passage()));
+    Explorer scout(pack, trainee);
+    const auto missing = "\x1b[1;31mThere are no exits to the east!\x1b[0m\n";
+    const auto refusal = "There is no benefit to locking in that direction.\n";
+    if (render(scout.command("loc e"), true) != missing ||
+        render(scout.command("loc up"), false) != "There are no exits upwards!\n" ||
+        render(scout.command("loc d"), false) != "There are no exits downwards!\n" ||
+        render(scout.command("loc n"), true) != refusal || render(scout.command("lock ne"), false) != refusal ||
+        scout.command("sea e").event != Event::discovered || render(scout.command("lock e"), true) != refusal ||
+        render(Explorer(pack, trainee).command("lock east"), true) != missing || scout.command("e").name != "Cave") {
+        throw std::runtime_error("lock must not reveal hidden exits or block visible paths");
+    }
+}
+
 void door_shortcuts() {
     const Pack pack(encode_pack(workshop()));
     Explorer scout(pack, trainee);
-    for (auto command : {"p nw", "o nw", "c nw", "pic", "op n w", "cl se extra", "loc nw", "picklocks nw"}) {
+    for (auto command : {"p nw", "o nw", "c nw", "pic", "op n w", "cl se extra", "locke nw", "picklocks nw"}) {
         if (scout.command(command).event != Event::unknown) {
             throw std::runtime_error("reject other verbs and malformed door commands");
+        }
+    }
+    if (render(scout.command("loc"), true) != "\x1b[1;31mSyntax: LOCK {Direction}\x1b[0m\n" ||
+        render(scout.command("lock no"), false) != "Syntax: LOCK {direction}\n" ||
+        render(scout.command("lock nw extra"), true) != "\x1b[1;31mSyntax: LOCK {direction}\x1b[0m\n" ||
+        Explorer(pack).command("lock").event != Event::unknown) {
+        throw std::runtime_error("distinguish missing and invalid lock directions without taking an action");
+    }
+    const std::string refusal = "There is no benefit to locking in that direction.\n";
+    for (auto word : {"loc nw", "LoCk\tNorthw"}) {
+        if (render(scout.command(word), true) != refusal || Explorer(pack).command(word).event != Event::unknown) {
+            throw std::runtime_error("loc and lock refuse a bonus side and require a character");
         }
     }
     for (auto word : {"pic nw", "pickl nw", "picklo nw", "pickloc nw", "picklock nw"}) {
@@ -1002,11 +1062,30 @@ void door_shortcuts() {
         }
     }
     if (scout.command("op nw").event != Event::locked || scout.command("PiC\tNorthw").event != Event::unlocked ||
-        scout.command("ope nw").event != Event::opened || scout.command("lo nw").name != "Loft" ||
-        scout.command("loo").name != "Porch" || scout.command("northw").name != "Loft" ||
+        render(scout.command("loc nw"), false) != refusal || scout.command("ope nw").event != Event::opened ||
+        scout.command("lo nw").name != "Loft" || scout.command("loo").name != "Porch" ||
+        scout.command("northw").name != "Loft" ||
         scout.command("cl southe").event != Event::closed || scout.command("lo se").event != Event::closed_door ||
         scout.command("op se").event != Event::opened || scout.command("se").name != "Porch") {
         throw std::runtime_error("short verbs and directions must use the same shared door state");
+    }
+}
+
+void relock_door() {
+    auto world = workshop();
+    // Walk around the door to check the lock from the other side.
+    test_data::put32(world.definitions.at({Kind::room, 2, 3}).image, 0x338 + 4, 2);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    const std::string close_first = "You must close the door before you may lock it.\n";
+    if (scout.command("pi nw").event != Event::unlocked || scout.command("op nw").event != Event::opened ||
+        scout.command("nw").name != "Loft" || render(scout.command("lock se"), true) != close_first ||
+        scout.command("lo se").name != "Porch" || scout.command("cl se").event != Event::closed ||
+        render(scout.command("loc se"), true) != "The door is now locked.\n" ||
+        render(scout.command("lock se"), false) != close_first ||
+        scout.command("op se").event != Event::locked || scout.command("s").name != "Porch" ||
+        scout.command("op nw").event != Event::locked || scout.command("pi nw").event != Event::unlocked) {
+        throw std::runtime_error("relock from the neutral side and require unlocking from either side");
     }
 }
 
@@ -1451,11 +1530,13 @@ int main() {
         closed_gate();
         gate_lock();
         gate_round_trip();
+        relock_gate();
         open_gate();
         repeated_gate_commands();
         vertical_gate();
         unsupported_gates();
         key_door();
+        relock_key_door();
         key_charges();
         duplicate_keys();
         restricted_keys();
@@ -1477,7 +1558,9 @@ int main() {
         restricted_searches();
         plain_return();
         search_practice();
+        lock_visibility();
         door_shortcuts();
+        relock_door();
         door_return_trip();
         brief_refresh();
         visible_exits();

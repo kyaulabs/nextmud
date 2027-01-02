@@ -231,8 +231,17 @@ that gives a picking bonus. If none qualifies, the default start applies.
 * You can look through a closed gate, but not a closed door. Open either
   before walking through it. `close <direction>` (`cl`) closes it without
   relocking it. Both sides share state until you quit. Use `look` to refresh.
+* `lock <direction>` (`loc`) relocks a closed, unlocked door or gate.
+  `lo` still means `look`. You cannot relock an ordinary door or gate from
+  a side that gives a picking bonus. Locking a key door takes no key or
+  charge, but you'll need a usable key to unlock it again.
 * `search <direction>` (`sea`) uses Perception to find a hidden exit. `se`
   still means southeast. A failed search reveals nothing. You can try again.
+
+With Picklocks and a south door at the default character start, retry `pi s`
+until it unlocks. Try `loc s` from the bonus side, then `op s`, `s`, `cl n`,
+`loc n`. If `op n` reports a lock, retry `pi n` until it unlocks, then type
+`op n` and `n` to return.
 
 To start beside a locked gate with a picking bonus and a separate return
 route, add `--practice-gate`. This changes your starting room, not your skill.
@@ -262,7 +271,7 @@ Discoveries last until you quit.
 Use only one practice option at a time. Both require a character and a
 suitable room. Only [simple paired doors, gates and passages](planning/compatibility.md#local-exploration)
 are supported. Other restricted routes stay hidden. Bare `search` (items),
-bashing, relocking, traps, equipment and character saves are not enabled.
+bashing, timed resets, traps, equipment and character saves are not enabled.
 
 On a color terminal, room titles use bright cyan, descriptions light gray,
 items cyan, exits green and blocked movement bright red. The terminal palette determines

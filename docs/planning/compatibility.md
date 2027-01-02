@@ -265,7 +265,7 @@ to 99; the original endpoint convention is unverified. Success unlocks without
 opening. Both locked and unlocked doors appear closed until opened. Only open
 doors permit movement and directional inspection. Closing does not relock.
 The session stores changes by the lower room ID and its direction slot, never
-in the pack. Timed resets, relocking and bashing remain unsupported.
+in the pack. Timed resets and bashing remain unsupported.
 
 **Gate evidence.** The NT movement routine blocks a type 11 exit when
 parameter 1 is 1 (closed) or 2 (locked). Directional look follows the ordinary
@@ -322,6 +322,19 @@ a charge; the last charge removes the key. Do not pick these locks or infer
 original timing or charge use on repeated attempts. Four stock directions
 qualify, but no type 7 items occur in the floor, hidden or placement arrays.
 Test key use with synthetic packs rather than granting a key at startup.
+
+**Manual relocking.** The NT `lock` handler checks the local signed second
+parameter for types 7 and 11. A positive value rules out locking, even if the
+other side permits it. Otherwise the first parameter must be 1 (closed and
+unlocked) to change to 2 (locked). Type 2 applies the same state transition
+to the second parameter without checking for a key. The handler also updates
+a matching reverse exit. Both open and already locked states get the same
+close-first response on an eligible side.
+
+NextMUD applies `lock` (`loc`) only to the supported pairs above. It changes
+both sides in the current session and never spends a key charge. Unsupported
+and undiscovered routes get the same response as missing exits. The NT
+combat checks and action delays are outside the local console's scope.
 
 **Search evidence.** The NT module computes Perception as the integer part of
 `(5 * Intellect + 2 * Willpower + Charm) / 8` plus ability 77. One stock race
