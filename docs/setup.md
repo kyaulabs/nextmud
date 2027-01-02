@@ -240,8 +240,8 @@ that gives a picking bonus. If none qualifies, the default start applies.
 * `bash <direction>` (`bas`) uses Strength instead of Picklocks. Success
   opens an ordinary door or gate on both sides without moving you. It does
   not work on key doors. Each attempt can cost 1–3 HP, even against an
-  already open door. Damage shows your remaining HP. There is no healing
-  yet. At zero HP the session ends; restart to create a fresh character.
+  already open door. Use `hea` to check your remaining HP. There is no
+  healing yet. At zero HP the session ends; restart to create a fresh character.
 * `search <direction>` (`sea`) uses Perception to find a hidden exit. `se`
   still means southeast. A failed search reveals nothing. You can try again.
 

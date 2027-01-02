@@ -1145,7 +1145,7 @@ void fatal_bash() {
     std::ostringstream output;
     run_console(scout, input, output, false);
     if (!output.str().ends_with("> You bashed the door open.\nYou take 3 damage for bashing the door!\n"
-                                "Health:     0/1     [0%]\nSession ended at zero health.\n") ||
+                                "Session ended at zero health.\n") ||
         input.peek() != 'n' || scout.command("nw").event != Event::quit || scout.location() != RoomId{2, 2} ||
         render(Explorer(pack, trainee).command("health"), false) != "Health:     1/1     [100%]\n") {
         throw std::runtime_error("zero HP ends this session before the next prompt, read or action");
@@ -1158,7 +1158,8 @@ void bash_open_exit() {
     const Pack pack(encode_pack(world));
     Explorer scout(pack, trainee, nextmud::Practice::doors, [](int) { return 0; });
     if (render(scout.command("bash w"), false) != "The gate is already open.\n"
-                                                 "You take 1 damage for bashing the door!\nHealth:    33/34    [97%]\n" ||
+                                                 "You take 1 damage for bashing the door!\n" ||
+        render(scout.command("hea"), false) != "Health:    33/34    [97%]\n" ||
         scout.command("w").name != "Vault" || scout.command("e").name != "Pond") {
         throw std::runtime_error("the already-open bash response still reaches the injury check");
     }
@@ -1170,15 +1171,15 @@ void bash_injury() {
     const Pack pack(encode_pack(world));
     Explorer hurt(pack, trainee, nextmud::Practice::doors, [](int upper) { return upper == 100 ? 24 : upper - 1; });
     Explorer safe(pack, trainee, nextmud::Practice::doors, [](int) { return 25; });
-    if (render(hurt.command("bash w"), true) != "You bashed the gate open.\nYou take 3 damage for bashing the door!\n"
-                                               "\x1b[0;37mHealth:    22/25    [88%]\x1b[0m\n" ||
+    if (render(hurt.command("bash w"), true) != "You bashed the gate open.\nYou take 3 damage for bashing the door!\n" ||
+        render(hurt.command("hea"), true) != "\x1b[0;37mHealth:    22/25    [88%]\x1b[0m\n" ||
         hurt.command("w").name != "Vault" || hurt.command("cl e").event != Event::gate_closed ||
         render(hurt.command("bas e"), false) != "Your attempts to bash through fail!\n"
-                                                "You take 3 damage for bashing the door!\nHealth:    19/25    [76%]\n" ||
+                                                "You take 3 damage for bashing the door!\n" ||
         render(hurt.command("he"), false) != "Health:    19/25    [76%]\n" ||
         render(safe.command("bas w"), false) != "You bashed the gate open.\n" ||
         render(safe.command("he"), false) != "Health:    25/25    [100%]\n") {
-        throw std::runtime_error("a separate roll below 25 hurts on gate success or failure in just this session");
+        throw std::runtime_error("bash damage reduces HP but shows the health line only on request");
     }
 }
 
