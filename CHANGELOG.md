@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.20.1) [0.20.1](https://github.com/kyaulabs/nextmud/compare/v0.20.0...v0.20.1) - (2027-01-02)
+
+### 🐛 Bug Fixes
+
+- [Console] Match exit lists and closed door feedback ([1da18c7](https://github.com/kyaulabs/nextmud/commit/1da18c71045ba97425a3afbd201a69c3d1a1619c1996ed1e280e428bb328c13b))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.20.0) [0.20.0](https://github.com/kyaulabs/nextmud/compare/v0.19.0...v0.20.0) - (2027-01-02)
 
 ### 🚀 Features
