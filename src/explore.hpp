@@ -15,6 +15,7 @@ enum class Event {
     room, exits, brief, verbose, stats, health, blocked, locked, closed_door, pick_failed, unlocked, opened, closed,
     gate_locked, gate_pick_failed, gate_unlocked, gate_opened, gate_closed, gate_already_open, gate_not_open,
     blocked_locked_gate, blocked_closed_gate,
+    restricted, level_too_low, level_too_high,
     no_exit, lock_missing_direction, lock_invalid_direction, no_lock_benefit,
     relocked, close_before_lock, gate_relocked, gate_close_before_lock,
     door_bashed, gate_bashed, bash_failed, bash_open_door, bash_open_gate,
@@ -49,7 +50,7 @@ struct Reply {
 inline constexpr std::size_t max_command = 256;
 using DoorKey = std::pair<RoomId, std::size_t>; // Lower room ID and its direction slot.
 
-enum class Practice { doors, search, gate, house };
+enum class Practice { doors, search, gate, house, class_exit, race_exit, level_exit };
 
 // One transient session. The verified pack must outlive the session.
 class Explorer {

@@ -218,6 +218,28 @@ parameters, as well as every other type. This is a conservative offline rule,
 not proof of player permissions. A blocked direction does not reveal whether
 there is a hidden, locked or otherwise unsupported exit.
 
+**Restricted exit evidence.** The NT movement handlers for types 13 and 14
+compare the first parameter with the character's class or race ID respectively.
+If the first is zero, the second instead excludes one ID. Type 15 checks the
+level against an inclusive minimum and maximum. Zero omits that bound.
+The three handlers do not read parameter three. The exit list and directional
+look treat these types as ordinary directions, even when movement fails.
+These are static findings, not a live check of every message or room effect.
+
+**Restricted exit policy.** Only character sessions list, inspect or use these
+exits. Require exactly one known ID for class or race. For level, require at
+least one bound, a minimum that fits `u16` and a nonnegative signed maximum.
+Reject reversed ranges, a nonzero fourth parameter and self-links. Both rooms
+must have permission type zero and no room spells. The opposite slot must
+return by a plain type 0 exit or the same restriction with identical bounds
+or IDs. Only these three types may ignore a nonzero third parameter here.
+
+This admits 31 of 50 class directions, both race directions and 9 of 28 level
+directions in the stock pack. The practice options choose the first room
+with the requested supported exit type, regardless of character eligibility.
+They grant no access. A failed check keeps the character in place. These
+rules do not implement destination room permissions, combat or group movement.
+
 **Command evidence.** The NT module branches on successive letters, ignoring
 case. It assigns an action at specific word endings rather than finding a
 unique prefix among available commands. For example, `s` means south, `se`

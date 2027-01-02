@@ -212,6 +212,13 @@ void verifies_pack(const fs::path& root) {
         before != fs::last_write_time(path)) {
         throw std::runtime_error("house practice requires a character and reports a missing practice room");
     }
+    for (auto option : {"--practice-class", "--practice-race", "--practice-level"}) {
+        if (run(path, "--console", "--pack", option) != 2 ||
+            run(path, "--console", "--pack", "--character", "a", "A", option) != 1 ||
+            before != fs::last_write_time(path)) {
+            throw std::runtime_error("restriction practice needs a character and a matching exit type");
+        }
+    }
     const auto link = root / "linked.pack";
     fs::create_symlink(path.filename(), link);
     if (run(link, "--verify", "--pack") != 1 || run(path, "--verify") != 2) {

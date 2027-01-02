@@ -17,7 +17,10 @@ struct Exit {
     std::uint16_t type;
     std::uint32_t first;
     std::int16_t second;
-    bool trailing_parameters;
+    std::uint32_t third;
+    std::uint32_t fourth;
+
+    [[nodiscard]] bool trailing_parameters() const { return third || fourth; }
 };
 
 // The ten slots are parallel arrays, not ten adjacent exit structures.
@@ -27,8 +30,9 @@ inline Exit room_exit(archive::Bytes image, std::size_t slot) {
     const auto first = archive::u32(image, 0x374 + 4 * slot);
     const auto number = archive::u32(image, 0x338 + 4 * slot);
     const auto second = static_cast<std::int16_t>(archive::u16(image, 0x39c + 2 * slot));
-    const bool trailing = archive::u32(image, 0x3b0 + 4 * slot) || archive::u32(image, 0x3d8 + 4 * slot);
-    return {{type == 8 ? first : map, number}, type, first, second, trailing};
+    const auto third = archive::u32(image, 0x3b0 + 4 * slot);
+    const auto fourth = archive::u32(image, 0x3d8 + 4 * slot);
+    return {{type == 8 ? first : map, number}, type, first, second, third, fourth};
 }
 
 } // namespace nextmud

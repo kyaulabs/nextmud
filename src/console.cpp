@@ -348,6 +348,15 @@ std::string render(const Reply& reply, bool color) {
     case Event::closed_door:
         line("\x1b[1;31m", "The door is closed.");
         return out;
+    case Event::level_too_low:
+        line("\x1b[1;31m", "You have not progressed far enough to go through this exit!");
+        return out;
+    case Event::level_too_high:
+        line("\x1b[1;31m", "You have progressed too far to go through this exit!");
+        return out;
+    case Event::restricted:
+        line("\x1b[1;31m", "You may not go through this exit!");
+        return out;
     case Event::blocked:
         line("\x1b[1;31m", "You cannot go that way.");
         return out;
