@@ -435,36 +435,38 @@ void gate_round_trip() {
 
 void relock_gate() {
     const Pack pack(encode_pack(gatehouse(0)));
-    Explorer smith(pack, {"Hill Folk", "Smith"});
+    Explorer smith(pack, {"Hill Folk", "Smith"}, nextmud::Practice::doors, [](int) { return 25; });
     const std::string close_first = "You must close the gate before you may lock it.\n";
-    if (render(smith.command("lock w"), false) != "There is no benefit to locking in that direction.\n" ||
+    if (smith.command("bas w").event != Event::gate_bashed ||
+        render(smith.command("lock w"), false) != "There is no benefit to locking in that direction.\n" ||
         smith.command("w").name != "Vault" || render(smith.command("loc e"), true) != close_first ||
         smith.command("cl e").event != Event::gate_closed ||
         render(smith.command("lock e"), false) != "The gate is now locked.\n" ||
         render(smith.command("lock e"), false) != close_first || smith.command("l e").name != "Pond" ||
         smith.command("e").event != Event::blocked_locked_gate || smith.command("op e").event != Event::gate_locked ||
-        Explorer(pack, trainee).command("w").name != "Vault") {
+        Explorer(pack, trainee).command("op w").event != Event::gate_locked) {
         throw std::runtime_error("a negative gate modifier allows relocking without skill, not automatic closure");
     }
 }
 
-void open_gate() {
+void startup_gate() {
     const Pack pack(encode_pack(gatehouse(0)));
-    Explorer smith(pack, {"Hill Folk", "Smith"});
-    if (render(smith.command("w"), false) != "Vault\nExits: open gate east\n" ||
-        render(smith.command("close e"), false) != "The gate is now closed.\n" ||
-        smith.command("e").event != Event::blocked_closed_gate ||
-        smith.command("l e").exits != std::vector<std::string>{"north", "closed gate west", "northeast"} ||
-        Explorer(pack, trainee).command("west").name != "Vault" ||
-        smith.command("op e").event != Event::gate_opened || smith.command("e").name != "Pond") {
-        throw std::runtime_error("honor an initially open gate in both directions and keep changes session-local");
+    Explorer scout(pack, trainee);
+    if (scout.command("op w").event != Event::gate_locked || scout.command("w").event != Event::blocked_locked_gate ||
+        render(scout.command("l w"), false) != "Vault\nExits: closed gate east\n" || scout.location() != start ||
+        scout.command("pi w").event != Event::gate_unlocked || scout.command("op w").event != Event::gate_opened ||
+        render(scout.command("w"), false) != "Vault\nExits: open gate east\n" ||
+        Explorer(pack, trainee).command("west").event != Event::blocked_locked_gate ||
+        scout.command("e").name != "Pond" || scout.command("w").name != "Vault") {
+        throw std::runtime_error("lock a stored-open gate at session start, not on every visit");
     }
 }
 
 void repeated_gate_commands() {
     const Pack pack(encode_pack(gatehouse(0)));
     Explorer scout(pack, trainee);
-    if (render(scout.command("open w"), false) != "The gate was already open.\n" ||
+    if (scout.command("pi w").event != Event::gate_unlocked || scout.command("op w").event != Event::gate_opened ||
+        render(scout.command("open w"), false) != "The gate was already open.\n" ||
         scout.command("close w").event != Event::gate_closed ||
         render(scout.command("close w"), true) !=
             "\x1b[1;31mThat gate is not open. Closing it will do nothing!\x1b[0m\n" ||
@@ -481,8 +483,10 @@ void vertical_gate() {
     test_data::put32(upper, 0x338 + 9 * 4, 1);
     test_data::put16(upper, 0x360 + 9 * 2, 11);
     const Pack pack(encode_pack(world));
-    Explorer scout(pack, trainee);
-    if (render(scout.command("exits"), false) != "Exits: north, northeast, open trap door above\n" ||
+    Explorer scout(pack, trainee, nextmud::Practice::doors, [](int) { return 0; });
+    if (scout.command("op u").event != Event::gate_locked || scout.command("pi u").event != Event::gate_unlocked ||
+        scout.command("op u").event != Event::gate_opened ||
+        render(scout.command("exits"), false) != "Exits: north, northeast, open trap door above\n" ||
         render(scout.command("u"), false) != "Ridge\nExits: south, open trap door below\n" ||
         scout.command("close d").event != Event::gate_closed ||
         render(scout.command("l down"), false).find("closed trap door above") == std::string::npos ||
@@ -775,6 +779,26 @@ void gate_practice() {
     throw std::runtime_error("gate practice must not silently fall back or start at an isolated gate");
 }
 
+void startup_practice() {
+    auto world = workshop();
+    auto& porch = world.definitions.at({Kind::room, 2, 2}).image;
+    auto& loft = world.definitions.at({Kind::room, 2, 3}).image;
+    test_data::put32(porch, 0x374 + 5 * 4, 0);
+    test_data::put32(loft, 0x374 + 6 * 4, 0);
+    const Pack doors(encode_pack(world));
+    Explorer scout(doors, trainee);
+    if (scout.location() != RoomId{2, 2} || scout.command("op nw").event != Event::locked) {
+        throw std::runtime_error("door practice must recognize a bonus lock seeded from an open pair");
+    }
+    test_data::put16(porch, 0x360 + 5 * 2, 11);
+    test_data::put16(loft, 0x360 + 6 * 2, 11);
+    const Pack gates(encode_pack(world));
+    Explorer gate(gates, trainee, nextmud::Practice::gate);
+    if (gate.location() != RoomId{2, 2} || gate.command("op nw").event != Event::gate_locked) {
+        throw std::runtime_error("gate practice must recognize a bonus lock seeded from an open pair");
+    }
+}
+
 void practice_room() {
     const Pack pack(encode_pack(workshop()));
     Explorer scout(pack, trainee);
@@ -798,8 +822,26 @@ void locked_door() {
     }
 }
 
+void startup_door() {
+    auto world = gatehouse(0);
+    test_data::put16(world.definitions.at({Kind::room, 1, 1}).image, 0x360 + 3 * 2, 7);
+    test_data::put16(world.definitions.at({Kind::room, 1, 3}).image, 0x360 + 2 * 2, 7);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    if (render(scout.command("exits"), false) != "Exits: north, closed door west, northeast\n" ||
+        scout.command("op w").event != Event::locked || scout.command("l w").event != Event::closed_door ||
+        scout.command("w").event != Event::closed_door || Explorer(pack).command("w").event != Event::blocked ||
+        scout.command("pi w").event != Event::unlocked || scout.command("op w").event != Event::opened ||
+        render(scout.command("w"), false) != "Vault\nExits: open door east\n" ||
+        scout.command("e").name != "Pond" || Explorer(pack, trainee).command("op w").event != Event::locked ||
+        scout.command("w").name != "Vault" || scout.command("cl e").event != Event::closed ||
+        scout.command("loc e").event != Event::relocked || scout.command("op e").event != Event::locked) {
+        throw std::runtime_error("lock a stored-open ordinary pair once, sharing later changes only within the session");
+    }
+}
+
 void unsupported_doors() {
-    for (int field = 0; field < 8; ++field) {
+    for (int field = 0; field < 10; ++field) {
         auto world = workshop();
         auto& far = world.definitions.at({Kind::room, 2, 3}).image;
         switch (field) {
@@ -817,6 +859,11 @@ void unsupported_doors() {
             test_data::put32(far, 0x600, 1);
             break;
         }
+        case 8: test_data::put32(far, 0x374 + 6 * 4, 0); break; // Open opposite locked.
+        case 9:
+            test_data::put32(world.definitions.at({Kind::room, 2, 2}).image, 0x374 + 5 * 4, 1);
+            test_data::put32(far, 0x374 + 6 * 4, 1);
+            break;
         default: throw std::logic_error("unknown door fixture");
         }
         const Pack pack(encode_pack(world));
@@ -1157,8 +1204,9 @@ void bash_open_exit() {
     test_data::put16(world.definitions.at({Kind::race, 7}).image, 38, 66); // 34 HP.
     const Pack pack(encode_pack(world));
     Explorer scout(pack, trainee, nextmud::Practice::doors, [](int) { return 0; });
-    if (render(scout.command("bash w"), false) != "The gate is already open.\n"
-                                                 "You take 1 damage for bashing the door!\n" ||
+    if (scout.command("pi w").event != Event::gate_unlocked || scout.command("op w").event != Event::gate_opened ||
+        render(scout.command("bash w"), false) != "The gate is already open.\n"
+                                                  "You take 1 damage for bashing the door!\n" ||
         render(scout.command("hea"), false) != "Health:    33/34    [97%]\n" ||
         scout.command("w").name != "Vault" || scout.command("e").name != "Pond") {
         throw std::runtime_error("the already-open bash response still reaches the injury check");
@@ -2087,7 +2135,7 @@ int main() {
         gate_lock();
         gate_round_trip();
         relock_gate();
-        open_gate();
+        startup_gate();
         repeated_gate_commands();
         vertical_gate();
         unsupported_gates();
@@ -2102,7 +2150,9 @@ int main() {
         picklocks_skill();
         practice_room();
         gate_practice();
+        startup_practice();
         locked_door();
+        startup_door();
         unsupported_doors();
         picking_unlocks_only();
         opening_a_pair();

@@ -209,6 +209,10 @@ that gives a picking bonus. If none qualifies, the default start applies.
 Characters skip rooms whose level cap is below their level. If every room
 excludes the character, the console reports an error.
 
+Each new character session starts with supported doors and gates locked,
+even if the pack marks them open. They look closed until opened. Walking
+away and coming back preserves your changes. Quitting discards them.
+
 * `stats` or `status` (`st`, `sta`, `stat`, `statu`) shows race, class, level,
   Intellect, Willpower, Agility, Charm, Perception and Picklocks.
   **`s` always means south.**
