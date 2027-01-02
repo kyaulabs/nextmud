@@ -353,10 +353,11 @@ and 1 and 4 for the damage. The original endpoints remain unverified.
 
 **Bashing policy.** `bas` and `bash` require one direction and a supported
 ordinary door or gate. Use uniform 0–99 rolls and 1–3 damage. Do not treat
-non-door targets as attacks or allow bashing to bypass a key. Show health
-after damage and end the temporary session at zero HP, before reading another
-command. This is not the original death or recovery sequence. Combat delays,
-regeneration and respawns are deferred.
+non-door targets as attacks or allow bashing to bypass a key. Report damage
+without displaying the health line. `health` shows the updated HP on request.
+At zero HP, end the session before reading another command. This is not
+the original death or recovery sequence. Combat delays, regeneration and
+respawns are deferred.
 
 **Search evidence.** The NT module computes Perception as the integer part of
 `(5 * Intellect + 2 * Willpower + Charm) / 8` plus ability 77. One stock race
