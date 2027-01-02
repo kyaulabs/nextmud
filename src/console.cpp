@@ -183,20 +183,11 @@ std::string render(const Reply& reply, bool color) {
         }
         out += '\n';
     };
-    const auto health = [&] {
-        const auto [current, maximum] = reply.health;
-        const auto percent = maximum > 0 ? 100LL * current / maximum : 0;
-        std::ostringstream text;
-        text << "Health: " << std::setw(5) << current << '/' << std::left << std::setw(5) << maximum
-             << " [" << percent << "%]";
-        line("\x1b[0;37m", text.str());
-    };
     const auto bash = [&](std::string_view message) {
         out = message;
         if (reply.damage) {
             // The NT injury message says door even when bashing a gate.
             out += "You take " + std::to_string(reply.damage) + " damage for bashing the door!\n";
-            health();
             if (reply.ends_session()) {
                 out += "Session ended at zero health.\n";
             }
@@ -258,9 +249,15 @@ std::string render(const Reply& reply, bool color) {
     case Event::bash_failed: return bash("Your attempts to bash through fail!\n");
     case Event::bash_open_door: return bash("The door is already open.\n");
     case Event::bash_open_gate: return bash("The gate is already open.\n");
-    case Event::health:
-        health();
+    case Event::health: {
+        const auto [current, maximum] = reply.health;
+        const auto percent = maximum > 0 ? 100LL * current / maximum : 0;
+        std::ostringstream text;
+        text << "Health: " << std::setw(5) << current << '/' << std::left << std::setw(5) << maximum
+             << " [" << percent << "%]";
+        line("\x1b[0;37m", text.str());
         return out;
+    }
     case Event::stats:
         for (const auto& entry : reply.lines) {
             out += display(entry, false);
