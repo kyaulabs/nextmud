@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <charconv>
 #include <iconv.h>
+#include <iomanip>
 #include <istream>
 #include <ostream>
+#include <sstream>
 #include <stdexcept>
 
 namespace nextmud {
@@ -181,6 +183,26 @@ std::string render(const Reply& reply, bool color) {
         }
         out += '\n';
     };
+    const auto health = [&] {
+        const auto [current, maximum] = reply.health;
+        const auto percent = maximum > 0 ? 100LL * current / maximum : 0;
+        std::ostringstream text;
+        text << "Health: " << std::setw(5) << current << '/' << std::left << std::setw(5) << maximum
+             << " [" << percent << "%]";
+        line("\x1b[0;37m", text.str());
+    };
+    const auto bash = [&](std::string_view message) {
+        out = message;
+        if (reply.damage) {
+            // The NT injury message says door even when bashing a gate.
+            out += "You take " + std::to_string(reply.damage) + " damage for bashing the door!\n";
+            health();
+            if (reply.ends_session()) {
+                out += "Session ended at zero health.\n";
+            }
+        }
+        return out;
+    };
     switch (reply.event) {
     case Event::room:
         // Strip pack controls before applying the console's own foregrounds.
@@ -231,6 +253,14 @@ std::string render(const Reply& reply, bool color) {
         line("\x1b[0;32m", load + " [" + std::to_string(percent) + "%]");
         return out;
     }
+    case Event::door_bashed: return bash("You bashed the door open.\n");
+    case Event::gate_bashed: return bash("You bashed the gate open.\n");
+    case Event::bash_failed: return bash("Your attempts to bash through fail!\n");
+    case Event::bash_open_door: return bash("The door is already open.\n");
+    case Event::bash_open_gate: return bash("The gate is already open.\n");
+    case Event::health:
+        health();
+        return out;
     case Event::stats:
         for (const auto& entry : reply.lines) {
             out += display(entry, false);
@@ -332,9 +362,10 @@ std::string render(const Reply& reply, bool color) {
 }
 
 void run_console(Explorer& player, std::istream& in, std::ostream& out, bool color) {
-    out << render(player.command("look"), color);
+    auto reply = player.command("look");
+    out << render(reply, color);
     std::string line;
-    while (out << "> " << std::flush) {
+    while (!reply.ends_session() && (out << "> " << std::flush)) {
         line.clear();
         char c{};
         while (in.get(c) && c != '\n') {
@@ -353,11 +384,8 @@ void run_console(Explorer& player, std::istream& in, std::ostream& out, bool col
             out << "Command too long.\n";
             continue;
         }
-        const auto reply = player.command(line);
+        reply = player.command(line);
         out << render(reply, color);
-        if (reply.event == Event::quit) {
-            break;
-        }
     }
     if (in.bad() || !out) {
         throw std::runtime_error("console I/O failed");
