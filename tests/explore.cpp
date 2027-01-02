@@ -1501,6 +1501,167 @@ void movement() {
     }
 }
 
+nextmud::World checkpoint(std::uint16_t type, std::uint32_t first, std::uint16_t second = 0) {
+    auto world = school();
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    test_data::put16(pond, 0x360, type);
+    test_data::put32(pond, 0x374, first);
+    test_data::put16(pond, 0x39c, second);
+    test_data::put32(pond, 0x3b0, 47);
+    return world;
+}
+
+void class_exit() {
+    const Pack pack(encode_pack(checkpoint(13, 9)));
+    Explorer scout(pack, trainee);
+    Explorer smith(pack, {"Hill Folk", "Smith"});
+    if (scout.command("n").name != "Ridge" || scout.command("s").name != "Pond" ||
+        render(smith.command("north"), true) != "\x1b[1;31mYou may not go through this exit!\x1b[0m\n" ||
+        smith.location() != start || Explorer(pack).command("n").event != Event::blocked) {
+        throw std::runtime_error("a required class admits only the matching pack ID and preserves position on denial");
+    }
+}
+
+void race_exit() {
+    auto world = checkpoint(14, 7);
+    auto& race = world.definitions[{Kind::race, 9}].image;
+    race.resize(126);
+    test_data::put16(race, 0, 9);
+    std::copy_n("Coast Folk", 10, race.data() + 2);
+    const Pack pack(encode_pack(world));
+    Explorer hill(pack, trainee);
+    Explorer coast(pack, {"Coast Folk", "Scout"});
+    if (hill.command("n").name != "Ridge" || hill.command("s").name != "Pond" ||
+        coast.command("l n").name != "Ridge" || coast.command("n").event != Event::restricted ||
+        coast.location() != start) {
+        throw std::runtime_error("a race restriction compares race IDs independently of the class");
+    }
+}
+
+void excluded_id() {
+    const Pack classes(encode_pack(checkpoint(13, 0, 3)));
+    const Pack races(encode_pack(checkpoint(14, 0, 7)));
+    Explorer scout(classes, trainee);
+    Explorer smith(classes, {"Hill Folk", "Smith"});
+    if (scout.command("n").name != "Ridge" || render(smith.command("n"), false) != "You may not go through this exit!\n" ||
+        Explorer(races, trainee).command("n").event != Event::restricted) {
+        throw std::runtime_error("parameter two excludes one class or race when no ID is required");
+    }
+}
+
+void level_exit() {
+    for (const auto& world : {checkpoint(15, 1, 1), checkpoint(15, 0, 1), checkpoint(15, 1)}) {
+        const Pack pack(encode_pack(world));
+        Explorer scout(pack, trainee);
+        if (scout.command("n").name != "Ridge" || scout.command("s").name != "Pond") {
+            throw std::runtime_error("level ranges include both endpoints and zero leaves a side unbounded");
+        }
+    }
+    const Pack pack(encode_pack(checkpoint(15, 2, 99)));
+    Explorer scout(pack, trainee);
+    const auto denial = "\x1b[1;31mYou have not progressed far enough to go through this exit!\x1b[0m\n";
+    if (scout.command("l n").name != "Ridge" || render(scout.command("n"), true) != denial ||
+        scout.location() != start) {
+        throw std::runtime_error("deny a level-one character below the exit minimum without hiding the room");
+    }
+    // The console only creates level-one characters. Check the upper-bound reply separately.
+    if (render(nextmud::Reply{Event::level_too_high}, false) != "You have progressed too far to go through this exit!\n") {
+        throw std::runtime_error("distinguish a level above the maximum from one below the minimum");
+    }
+}
+
+void restricted_round_trip() {
+    auto world = checkpoint(13, 9);
+    auto& ridge = world.definitions.at({Kind::room, 1, 2}).image;
+    test_data::put16(ridge, 0x360 + 2, 13);
+    test_data::put32(ridge, 0x374 + 4, 9);
+    test_data::put32(ridge, 0x3b0 + 4, 48);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    if (scout.command("n").name != "Ridge" || scout.command("s").name != "Pond" || scout.location() != start) {
+        throw std::runtime_error("matching restrictions allow a round trip even with different third parameters");
+    }
+}
+
+void unsupported_requirements() {
+    const auto hidden = [](const nextmud::World& world) {
+        const Pack pack(encode_pack(world));
+        Explorer scout(pack, trainee);
+        if (scout.location() != start || scout.command("n").event != Event::blocked ||
+            scout.command("l n").event != Event::blocked || scout.command("lock n").event != Event::no_exit ||
+            render(scout.command("exits"), false) != "Exits: northeast\n" || scout.location() != start) {
+            throw std::runtime_error("invalid or unsafe requirements must stay indistinguishable from missing exits");
+        }
+    };
+    for (const auto& world : {checkpoint(13, 0), checkpoint(13, 9, 3), checkpoint(13, 7), checkpoint(14, 9),
+                              checkpoint(13, 0x10009), checkpoint(14, 0, 0xffff), checkpoint(15, 0),
+                              checkpoint(15, 2, 1), checkpoint(15, 0, 0xffff), checkpoint(15, 65536)}) {
+        hidden(world);
+    }
+    for (int i = 0; i < 9; ++i) {
+        auto world = checkpoint(13, 9);
+        auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+        auto& ridge = world.definitions.at({Kind::room, 1, 2}).image;
+        switch (i) {
+        case 0: test_data::put32(pond, 0x338, 1); break;
+        case 1: test_data::put32(ridge, 0x338 + 4, 0); break;
+        case 2: test_data::put32(pond, 0x3d8, 1); break;
+        case 3: test_data::put32(ridge, 0x3b0 + 4, 1); break;
+        case 4: test_data::put16(pond, 0x43c, 2); break;
+        case 5: test_data::put16(ridge, 0x5fa, 1); break;
+        case 6: test_data::put16(ridge, 0x43c, 1); break;
+        case 7:
+        case 8:
+            test_data::put16(ridge, 0x360 + 2, 13);
+            test_data::put32(ridge, 0x374 + 4, i == 7 ? 3 : 9);
+            test_data::put32(ridge, 0x3d8 + 4, i == 8 ? 1 : 0);
+            break;
+        default: throw std::logic_error("unknown restriction fixture");
+        }
+        hidden(world);
+    }
+}
+
+void restricted_view() {
+    const Pack pack(encode_pack(checkpoint(13, 3)));
+    Explorer scout(pack, trainee);
+    Explorer observer(pack);
+    if (render(scout.command("exits"), false) != "Exits: north, northeast\n" ||
+        scout.command("look n").name != "Ridge" || scout.location() != start ||
+        scout.command("lock n").event != Event::no_lock_benefit ||
+        scout.command("bash n").event != Event::unavailable || scout.command("n").event != Event::restricted ||
+        observer.command("look n").event != Event::blocked ||
+        render(observer.command("exits"), false) != "Exits: northeast\n") {
+        throw std::runtime_error("a visible restriction prevents movement but not inspection by a character");
+    }
+}
+
+void restriction_practice() {
+    using nextmud::Practice;
+    auto world = checkpoint(13, 3);
+    auto& ridge = world.definitions.at({Kind::room, 1, 2}).image;
+    auto& grove = world.definitions.at({Kind::room, 2, 1}).image;
+    auto& yard = add_room(world, {2, 2}, "Yard");
+    test_data::put32(grove, 0x338, 2);
+    test_data::put16(grove, 0x360, 14);
+    test_data::put32(grove, 0x374, 7);
+    test_data::put32(yard, 0x338 + 4, 1);
+    auto& loft = add_room(world, {1, 3}, "Loft");
+    test_data::put32(ridge, 0x338, 3);
+    test_data::put16(ridge, 0x360, 15);
+    test_data::put16(ridge, 0x39c, 1);
+    test_data::put32(loft, 0x338 + 4, 2);
+    const Pack pack(encode_pack(world));
+    Explorer role(pack, trainee, Practice::class_exit);
+    Explorer race(pack, trainee, Practice::race_exit);
+    Explorer level(pack, trainee, Practice::level_exit);
+    if (role.location() != start || role.command("n").event != Event::restricted ||
+        race.location() != RoomId{2, 1} || race.command("n").name != "Yard" || race.command("s").name != "Grove" ||
+        level.location() != RoomId{1, 2} || level.command("n").name != "Loft" || level.command("s").name != "Ridge") {
+        throw std::runtime_error("restriction practice selects the requested exit type without granting access");
+    }
+}
+
 void restricted_paths() {
     auto world = trail();
     auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
@@ -1857,6 +2018,14 @@ int main() {
         directional_look();
         direction_shortcuts();
         movement();
+        class_exit();
+        race_exit();
+        excluded_id();
+        level_exit();
+        restricted_round_trip();
+        unsupported_requirements();
+        restricted_view();
+        restriction_practice();
         restricted_paths();
         help();
         help_menu();

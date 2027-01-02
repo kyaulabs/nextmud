@@ -86,7 +86,7 @@ std::string_view command_name(std::string_view token) {
 
 bool traversable(const Exit& exit) {
     return exit.target.room && ((exit.type == 0 && !exit.first) || exit.type == 8) &&
-           !exit.second && !exit.trailing_parameters;
+           !exit.second && !exit.trailing_parameters();
 }
 
 bool has_spell(archive::Bytes image) {
@@ -94,18 +94,69 @@ bool has_spell(archive::Bytes image) {
 }
 
 constexpr std::uint16_t gate_type = 11;
+constexpr std::uint16_t class_type = 13;
+constexpr std::uint16_t race_type = 14;
+constexpr std::uint16_t level_type = 15;
 
 bool simple_door(archive::Bytes image, const Exit& exit) {
     const bool ordinary = exit.type == 7 && exit.first == 2;
     const bool keyed = exit.type == 2 && exit.first && exit.second == 2;
     const bool gate = exit.type == gate_type && (exit.first == 0 || exit.first == 2);
-    return exit.target.room && (ordinary || keyed || gate) && !exit.trailing_parameters && !has_spell(image);
+    return exit.target.room && (ordinary || keyed || gate) && !exit.trailing_parameters() && !has_spell(image);
 }
 
 constexpr std::size_t opposite[]{1, 0, 3, 2, 7, 6, 5, 4, 9, 8};
 
 RoomId room_id(archive::Bytes image) {
     return {archive::u32(image, 0), archive::u32(image, 4)};
+}
+
+bool plain_room(archive::Bytes room) {
+    return !archive::u16(room, 0x43c) && !has_spell(room);
+}
+
+bool valid_requirement(const Pack& pack, const Exit& exit) {
+    if (exit.type < class_type || exit.type > level_type || exit.second < 0 || (!exit.first && !exit.second)) {
+        return false;
+    }
+    if (exit.type == level_type) {
+        return exit.first <= 65'535 && (!exit.second || exit.first <= static_cast<std::uint32_t>(exit.second));
+    }
+    if (exit.first && exit.second) {
+        return false;
+    }
+    const auto id = exit.first ? exit.first : static_cast<std::uint32_t>(exit.second);
+    return pack.find({exit.type == class_type ? Kind::clas : Kind::race, id}).has_value();
+}
+
+bool restricted_exit(const Pack& pack, archive::Bytes room, std::size_t slot, const Exit& exit) {
+    if (!exit.target.room || exit.fourth || !valid_requirement(pack, exit) ||
+        exit.target == room_id(room) || !plain_room(room)) {
+        return false;
+    }
+    const auto other = room_at(pack, exit.target);
+    const auto back = room_exit(other.image, opposite[slot]);
+    // The NT class, race and level checks use only the first two parameters.
+    const bool same = back.type == exit.type && back.first == exit.first && back.second == exit.second && !back.fourth;
+    return plain_room(other.image) && back.target == room_id(room) &&
+           (same || (back.type == 0 && traversable(back)));
+}
+
+std::optional<Event> restriction_denial(const Character& character, const Exit& exit) {
+    if (exit.type == level_type) {
+        if (character.level < exit.first) {
+            return Event::level_too_low;
+        }
+        if (exit.second && character.level > exit.second) {
+            return Event::level_too_high;
+        }
+    } else {
+        const auto id = exit.type == class_type ? character.class_id : character.race_id;
+        if (exit.first ? id != exit.first : id == exit.second) {
+            return Event::restricted;
+        }
+    }
+    return std::nullopt;
 }
 
 std::string passage_label(std::string_view direction) {
@@ -134,7 +185,7 @@ std::string door_label(const Exit& exit, std::string_view direction, bool open) 
 }
 
 bool simple_passage(const Exit& exit) {
-    return exit.target.room && exit.type == 6 && exit.first == 2 && !exit.second && !exit.trailing_parameters;
+    return exit.target.room && exit.type == 6 && exit.first == 2 && !exit.second && !exit.trailing_parameters();
 }
 
 bool searchable(const Pack& pack, archive::Bytes image, std::size_t slot, const Exit& exit) {
@@ -168,7 +219,7 @@ std::optional<DoorKey> paired_door(const Pack& pack, archive::Bytes image, std::
 bool round_trip(const Pack& pack, archive::Bytes room, RoomId id, std::optional<Practice> practice) {
     // Do not place house practice in a special room or rely on one for the return trip.
     const auto eligible = [practice](archive::Bytes image) {
-        return practice != Practice::house || (!archive::u16(image, 0x43c) && !has_spell(image));
+        return practice != Practice::house || plain_room(image);
     };
     if (!eligible(room)) {
         return false;
@@ -198,6 +249,9 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
     if (!count) {
         throw std::runtime_error("no rooms in pack");
     }
+    const auto requirement = practice == Practice::class_exit ? class_type :
+                             practice == Practice::race_exit ? race_type :
+                             practice == Practice::level_exit ? level_type : 0;
     std::optional<RoomId> fallback;
     for (std::size_t i = 0; i < count; ++i) {
         const auto id = pack.room_id(i);
@@ -212,7 +266,12 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
         bool candidate = !practice;
         for (std::size_t slot = 0; !candidate && slot < std::size(directions); ++slot) {
             const auto exit = room_exit(room.image, slot);
-            if (practice == Practice::search) {
+            if (requirement) {
+                // A supported restriction already guarantees a return for every admitted character.
+                if (exit.type == requirement && restricted_exit(pack, room.image, slot, exit)) {
+                    return id;
+                }
+            } else if (practice == Practice::search) {
                 candidate = searchable(pack, room.image, slot, exit);
             } else {
                 const auto type = practice == Practice::gate ? gate_type : 7;
@@ -220,12 +279,15 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
                             paired_door(pack, room.image, slot, exit);
             }
         }
-        if ((candidate || !fallback) && round_trip(pack, room.image, id, practice)) {
+        if ((candidate || (practice == Practice::doors && !fallback)) && round_trip(pack, room.image, id, practice)) {
             if (candidate) {
                 return id;
             }
             fallback = id;
         }
+    }
+    if (requirement) {
+        throw std::runtime_error("no suitable restriction practice room in pack");
     }
     if (practice == Practice::search) {
         throw std::runtime_error("no suitable search practice room in pack");
@@ -245,7 +307,7 @@ Reply Explorer::describe(archive::Bytes room, View view) {
     Reply reply{view == View::exits ? Event::exits : Event::room};
     for (std::size_t i = 0; i < std::size(directions); ++i) {
         const auto exit = room_exit(room, i);
-        if (traversable(exit)) {
+        if (traversable(exit) || (character_ && restricted_exit(pack_, room, i, exit))) {
             reply.exits.emplace_back(directions[i].name);
         } else if (discoveries_.contains({room_id(room), i})) {
             reply.exits.push_back(passage_label(directions[i].name));
@@ -598,9 +660,10 @@ Reply Explorer::command(std::string_view input) {
             door = Door::closed;
             return {Event::unlocked};
         }
+        const bool restricted = character_ && restricted_exit(pack_, room_.image, i, exit);
         if (locking && !key) {
             // Only acknowledge exits the character can already see.
-            if (traversable(exit) || discoveries_.contains({location_, i})) {
+            if (traversable(exit) || restricted || discoveries_.contains({location_, i})) {
                 return {Event::no_lock_benefit};
             }
             return {Event::no_exit, std::string(directions[i].name)};
@@ -620,8 +683,13 @@ Reply Explorer::command(std::string_view input) {
         }
         // Searching reveals a way through, not a view of the destination.
         const bool passage = !looking && discoveries_.contains({location_, i});
-        if (!key && !traversable(exit) && !passage) {
+        if (!key && !traversable(exit) && !passage && !restricted) {
             return {Event::blocked};
+        }
+        if (restricted && !looking) {
+            if (const auto denial = restriction_denial(*character_, exit)) {
+                return {*denial};
+            }
         }
         auto destination = room_at(pack_, exit.target);
         if (looking) {
