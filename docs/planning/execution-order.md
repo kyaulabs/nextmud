@@ -170,8 +170,12 @@ useful diagnostic and a nonzero exit status.
   gates but must open them to pass. Local checks found 55 supported pairs.
   With `--practice-gate`, all 75 skilled stock combinations completed a
   round trip and all 120 unskilled combinations failed to pick the gate.
+- **Complete for manual relocking.** Characters can relock eligible doors
+  and gates from either permitted side. All 75 skilled stock combinations
+  relocked a door, picked it again and returned. Synthetic tests cover key
+  doors, asymmetric modifiers and hidden exits.
 - **Pending.** Verify [movement restrictions](compatibility.md#local-exploration),
-  other gate, key and door types, relocking, bashing and other hidden exit forms.
+  other gate, key and door types, bashing, timed resets and other hidden exit forms.
   Test changes to access rules on synthetic worlds before enabling them on stock packs.
 
 **Acceptance:** A repeatable console transcript traverses linked rooms, discovers

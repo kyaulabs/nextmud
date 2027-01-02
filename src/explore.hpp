@@ -15,6 +15,8 @@ enum class Event {
     room, exits, brief, verbose, stats, blocked, locked, closed_door, pick_failed, unlocked, opened, closed,
     gate_locked, gate_pick_failed, gate_unlocked, gate_opened, gate_closed, gate_already_open, gate_not_open,
     blocked_locked_gate, blocked_closed_gate,
+    no_exit, lock_missing_direction, lock_invalid_direction, no_lock_benefit,
+    relocked, close_before_lock, gate_relocked, gate_close_before_lock,
     search_miss, discovered, inventory, keys, taken, dropped, full, floor_full,
     help, topics, resource, unavailable, quit, unknown
 };

@@ -43,7 +43,7 @@ std::string_view command_name(std::string_view token) {
     constexpr Word commands[]{
         {"look", 1}, {"exits", 3}, {"map", 2}, {"help", 3, "?"}, {"status", 2, "stats"},
         {"brief", 3}, {"quiet", 2}, {"verbose", 4}, {"quit", 4, "q"}, {"x", 1},
-        {"picklock", 2}, {"open", 2}, {"close", 2}, {"search", 3},
+        {"picklock", 2}, {"open", 2}, {"close", 2}, {"lock", 3}, {"search", 3},
         {"inventory", 4, "i"}, {"keys", 2}, {"get", 1}, {"drop", 3}, {"use", 2},
     };
     for (const auto& word : commands) {
@@ -373,6 +373,17 @@ Reply Explorer::operate(DoorKey key, std::string_view verb, const Exit& exit) {
         doors_[key] = Door::closed;
         return {gate ? Event::gate_closed : Event::closed};
     }
+    if (verb == "lock") {
+        // For key doors parameter two is the initial state, not a picking modifier.
+        if (exit.type != 2 && exit.second > 0) {
+            return {Event::no_lock_benefit};
+        }
+        if (door != Door::closed) {
+            return {gate ? Event::gate_close_before_lock : Event::close_before_lock};
+        }
+        doors_[key] = Door::locked;
+        return {gate ? Event::gate_relocked : Event::relocked};
+    }
     if (character_ && verb == "picklock" && exit.type != 2) {
         if (door != Door::locked) {
             return {gate ? Event::gate_pick_failed : Event::unavailable};
@@ -403,7 +414,8 @@ Reply Explorer::command(std::string_view input) {
     const auto argument = trim(std::string_view(cmd).substr(token.size()));
     const auto verb = command_name(token);
     const bool looking = verb == "look";
-    const bool operating = character_ && (verb == "open" || verb == "close" || verb == "picklock");
+    const bool locking = character_ && verb == "lock";
+    const bool operating = locking || (character_ && (verb == "open" || verb == "close" || verb == "picklock"));
     const bool searching = character_ && verb == "search";
     const bool using_key = character_ && verb == "use";
     const bool directional = looking || operating || searching || using_key;
@@ -495,6 +507,13 @@ Reply Explorer::command(std::string_view input) {
             door = Door::closed;
             return {Event::unlocked};
         }
+        if (locking && !key) {
+            // Only acknowledge exits the character can already see.
+            if (traversable(exit) || discoveries_.contains({location_, i})) {
+                return {Event::no_lock_benefit};
+            }
+            return {Event::no_exit, std::string(directions[i].name)};
+        }
         if (operating) {
             return key ? operate(*key, verb, exit) : Reply{Event::unavailable};
         }
@@ -520,6 +539,9 @@ Reply Explorer::command(std::string_view input) {
         room_ = std::move(destination);
         location_ = exit.target;
         return describe(room_.image, brief_ ? View::brief : View::full);
+    }
+    if (locking) {
+        return {argument.empty() ? Event::lock_missing_direction : Event::lock_invalid_direction};
     }
     return {Event::unknown};
 }
