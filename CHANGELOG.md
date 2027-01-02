@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.16.0) [0.16.0](https://github.com/kyaulabs/nextmud/compare/v0.15.0...v0.16.0) - (2027-01-02)
+
+### 🚀 Features
+
+- [Console] Track health and bash paired doors and gates ([c4af7c0](https://github.com/kyaulabs/nextmud/commit/c4af7c0093b02ab5911fc9538066af9ee3647793559acf46f2ab6e8fb761ee1d))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.15.0) [0.15.0](https://github.com/kyaulabs/nextmud/compare/v0.14.0...v0.15.0) - (2027-01-02)
 
 ### 🔮 Misc
