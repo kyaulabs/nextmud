@@ -22,6 +22,36 @@ std::string text(archive::Bytes bytes) {
     return {bytes.begin(), std::ranges::find(bytes, 0)};
 }
 
+constexpr std::size_t resource_limit = 65'536;
+
+bool file_description(archive::Bytes room) {
+    return fold_ascii(text(room.subspan(314, 71))) == "FILE DESCRIPTION";
+}
+
+std::vector<std::string> house_lines(const Pack& pack, archive::Bytes room, std::size_t limit) {
+    auto key = fold_ascii(text(room.subspan(385, 71)));
+    if (!key.ends_with(".HSE") || room[456] != 0) { // No section selector in the third field.
+        return {};
+    }
+    const auto body = pack.resource("DESC", std::move(key), resource_limit);
+    if (!body || body->empty() || body->front() == '\r' || body->front() == '\n' ||
+        std::ranges::find(*body, 0) != body->end()) {
+        return {};
+    }
+    std::vector<std::string> lines;
+    archive::Bytes rest(*body);
+    while (!rest.empty() && lines.size() < limit) {
+        const auto end = std::ranges::find_if(rest, [](auto c) { return c == '\r' || c == '\n'; });
+        lines.emplace_back(rest.begin(), end);
+        if (end == rest.end()) {
+            break;
+        }
+        const bool crlf = *end == '\r' && end + 1 != rest.end() && end[1] == '\n';
+        rest = rest.subspan(lines.back().size() + (crlf ? 2 : 1));
+    }
+    return lines;
+}
+
 // Fixed stopping points keep shortcuts stable even when other commands are unavailable.
 struct Word {
     std::string_view name;
@@ -135,13 +165,23 @@ std::optional<DoorKey> paired_door(const Pack& pack, archive::Bytes image, std::
     return here < exit.target ? DoorKey{here, slot} : DoorKey{exit.target, opposite[slot]};
 }
 
-bool round_trip(const Pack& pack, archive::Bytes room, RoomId id) {
+bool round_trip(const Pack& pack, archive::Bytes room, RoomId id, std::optional<Practice> practice) {
+    // Do not place house practice in a special room or rely on one for the return trip.
+    const auto eligible = [practice](archive::Bytes image) {
+        return practice != Practice::house || (!archive::u16(image, 0x43c) && !has_spell(image));
+    };
+    if (!eligible(room)) {
+        return false;
+    }
     for (std::size_t slot = 0; slot < std::size(directions); ++slot) {
         const auto exit = room_exit(room, slot);
         if (!traversable(exit) || exit.target == id) {
             continue;
         }
         const auto next = room_at(pack, exit.target);
+        if (!eligible(next.image)) {
+            continue;
+        }
         for (std::size_t back = 0; back < std::size(directions); ++back) {
             const auto reverse = room_exit(next.image, back);
             if (traversable(reverse) && reverse.target == id) {
@@ -162,6 +202,13 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
     for (std::size_t i = 0; i < count; ++i) {
         const auto id = pack.room_id(i);
         const auto room = room_at(pack, id);
+        if (practice == Practice::house) {
+            if (file_description(room.image) && round_trip(pack, room.image, id, practice) &&
+                !house_lines(pack, room.image, 1).empty()) {
+                return id;
+            }
+            continue;
+        }
         bool candidate = !practice;
         for (std::size_t slot = 0; !candidate && slot < std::size(directions); ++slot) {
             const auto exit = room_exit(room.image, slot);
@@ -173,7 +220,7 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
                             paired_door(pack, room.image, slot, exit);
             }
         }
-        if ((candidate || !fallback) && round_trip(pack, room.image, id)) {
+        if ((candidate || !fallback) && round_trip(pack, room.image, id, practice)) {
             if (candidate) {
                 return id;
             }
@@ -185,6 +232,9 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
     }
     if (practice == Practice::gate) {
         throw std::runtime_error("no suitable gate practice room in pack");
+    }
+    if (practice == Practice::house) {
+        throw std::runtime_error("no suitable house practice room in pack");
     }
     return fallback.value_or(pack.room_id(0));
 }
@@ -212,6 +262,17 @@ Reply Explorer::describe(archive::Bytes room, View view) {
         reply.items = inventory_.visible(pack_, room);
     }
     reply.name = text(room.subspan(261, 53));
+    if (file_description(room)) {
+        // The NT title pass stops at one line. The full pass starts again at line one.
+        reply.lines = house_lines(pack_, room, view == View::brief ? 1 : 500);
+        if (!reply.lines.empty()) {
+            reply.name = reply.lines.front();
+            if (view == View::brief) {
+                reply.lines.clear();
+            }
+        }
+        return reply;
+    }
     if (view == View::brief) {
         return reply;
     }
@@ -235,7 +296,7 @@ std::string_view trim(std::string_view input) {
 }
 
 Reply resource(const Pack& pack, std::string_view section, const std::string& key) {
-    if (auto value = pack.resource(section, key, 65'536)) {
+    if (auto value = pack.resource(section, key, resource_limit)) {
         Reply reply{Event::resource};
         reply.body = std::move(*value);
         return reply;

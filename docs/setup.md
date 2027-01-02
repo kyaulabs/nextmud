@@ -278,7 +278,18 @@ as a secret passage. Use the usual direction to enter it: `s` for south,
 through it. If the return is hidden, search in the opposite direction.
 Discoveries last until you quit.
 
-Use only one practice option at a time. Both require a character and a
+To start in a room with a bundled house description, use `--practice-house`:
+
+```sh
+./build/nextmud --pack ./content/world.pack --console --character "$race" "$class" --practice-house
+```
+
+Press Enter for the short view, then `l` for the full view. The house title
+repeats on the first line of the description. For a south exit with a north
+return, type `s`, `l n`, then `n`. If a house file is missing, the console
+keeps the room name or shows `(Unnamed room)`. It never reads external files.
+
+Use only one practice option at a time. Each requires a character and a
 suitable room. Only [simple paired doors, gates and passages](planning/compatibility.md#local-exploration)
 are supported. Other restricted routes stay hidden. Bare `search` (items),
 combat, timed resets, traps, equipment and character saves are not enabled.

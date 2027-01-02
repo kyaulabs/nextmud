@@ -49,7 +49,7 @@ struct Reply {
 inline constexpr std::size_t max_command = 256;
 using DoorKey = std::pair<RoomId, std::size_t>; // Lower room ID and its direction slot.
 
-enum class Practice { doors, search, gate };
+enum class Practice { doors, search, gate, house };
 
 // One transient session. The verified pack must outlive the session.
 class Explorer {

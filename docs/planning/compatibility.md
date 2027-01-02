@@ -396,6 +396,23 @@ state, but not discovered passages.
 These are console defaults, not a full implementation of character preferences
 or prompt modes.
 
+**House descriptions.** The NT room display checks for `FILE DESCRIPTION`
+in the first description field (`0x13A`). It passes the filename at `0x181`
+and a selector at `0x1C8` to the file reader. The title pass requests one
+line. The full pass starts over, so the first line appears twice. Of 136
+stock room directives, 135 name `.HSE` files with empty selectors. Of these,
+52 resolve to 47 bundled descriptions and 83 are missing. The remaining
+directive names an `.ANS` file.
+
+**Console policy.** Resolve only plain `.HSE` references by exact ASCII-folded
+key in `DESC`. Never open a room-supplied path or consult a separate archive.
+Limit each file to 64 KiB and display at most 500 lines, preserving spaces,
+blank lines and an unterminated final line. For missing or unsupported files,
+empty first lines or embedded NUL bytes, retain the room name or `(Unnamed room)`
+and suppress the directive fields. This fallback is not verified NT behavior.
+`--practice-house` selects the first resolved house with a plain round trip.
+Both rooms must have zero permission type (`0x43C`) and no room spells.
+
 **Static evidence.** The room display code in `WCCMMUD.DLL` associates the
 name at `0x105` with ANSI SGR `1;36` and description lines at `0x13A` with
 `0;37;40`. The exit list uses a palette entry for `0;32`. Some movement

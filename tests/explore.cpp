@@ -1246,6 +1246,140 @@ void door_return_trip() {
     }
 }
 
+nextmud::World house() {
+    auto world = school();
+    auto& room = world.definitions.at({Kind::room, 1, 2}).image;
+    room[261] = 0;
+    std::copy_n("FILE DESCRIPTION", 16, room.data() + 314);
+    std::copy_n("loft.hse", 8, room.data() + 385);
+    const std::string body = "Lantern Loft\r\n  Old beams.  \r\nCaf\x82";
+    world.descriptions["LOFT.HSE"].assign(body.begin(), body.end());
+    return world;
+}
+
+void house_look() {
+    const Pack pack(encode_pack(house()));
+    Explorer player(pack, start);
+    const auto view = player.command("l n");
+    if (player.location() != start || view.name != "Lantern Loft" ||
+        view.lines != std::vector<std::string>{"Lantern Loft", "  Old beams.  ", "Caf\x82"} ||
+        render(view, false) != "Lantern Loft\nLantern Loft\n  Old beams.  \nCafé\nExits: south\n") {
+        throw std::runtime_error("use the first house line as both title and start of the full description");
+    }
+}
+
+void house_views() {
+    const Pack pack(encode_pack(house()));
+    Explorer scout(pack, trainee);
+    (void)scout.command("brief");
+    const auto short_view = "Lantern Loft\nExits: south\n";
+    if (render(scout.command("n"), false) != short_view || render(scout.command(""), false) != short_view ||
+        render(scout.command("exits"), false) != "Exits: south\n" ||
+        render(scout.command("look"), true) != "\x1b[1;36mLantern Loft\x1b[0m\n"
+                                               "\x1b[0;37mLantern Loft\x1b[0m\n\x1b[0;37m  Old beams.  \x1b[0m\n"
+                                               "\x1b[0;37mCafé\x1b[0m\n\x1b[0;32mExits: south\x1b[0m\n") {
+        throw std::runtime_error("brief arrival and Enter keep the house title without the body");
+    }
+}
+
+void unavailable_house() {
+    auto world = house();
+    auto& room = world.definitions.at({Kind::room, 1, 2}).image;
+    std::copy_n("Ridge", 5, room.data() + 261);
+    world.descriptions["LOFT.STO"] = {'X'};
+    const auto expect_fallback = [&] {
+        const Pack pack(encode_pack(world));
+        Explorer player(pack, start);
+        if (render(player.command("n"), false) != "Ridge\nExits: south\n" ||
+            player.command("").name != "Ridge" || player.command("s").name != "Pond") {
+            throw std::runtime_error("missing or unsupported house references retain the room, not file metadata");
+        }
+    };
+    for (std::string key : {"lost.hse", "../loft.hse", "loft.sto", ""}) {
+        std::ranges::copy(key, room.data() + 385);
+        room[385 + key.size()] = 0;
+        expect_fallback();
+    }
+    std::copy_n("loft.hse", 9, room.data() + 385);
+    room[456] = 'X'; // A nonempty section selector is not a plain house description.
+    expect_fallback();
+}
+
+void house_body() {
+    auto world = house();
+    auto& body = world.descriptions.at("LOFT.HSE");
+    const auto view = [&] {
+        const Pack pack(encode_pack(world));
+        return Explorer(pack, start).command("n");
+    };
+    body = Bytes(65'536, 'a');
+    body[1] = '\n';
+    if (view().lines.at(1).size() != 65'534) {
+        throw std::runtime_error("a house at the resource limit must retain its final line");
+    }
+    body.push_back('b');
+    const auto fallback = "(Unnamed room)\nExits: south\n";
+    if (render(view(), false) != fallback) {
+        throw std::runtime_error("do not use an oversized house even for its title");
+    }
+    body.clear();
+    for (int i = 0; i < 501; ++i) {
+        body.insert(body.end(), {'A', '\r', '\n'});
+    }
+    if (view().lines.size() != 500) {
+        throw std::runtime_error("limit the house description to 500 lines");
+    }
+    const std::string source = "Hall\x1b[31m\r\n\r\nBell\x1b[2J\rSteps\n";
+    body.assign(source.begin(), source.end());
+    if (render(view(), true) != "\x1b[1;36mHall\x1b[0m\n\x1b[0;37mHall\x1b[0m\n\x1b[0;37m\x1b[0m\n"
+                                "\x1b[0;37mBell\x1b[0m\n\x1b[0;37mSteps\x1b[0m\n\x1b[0;32mExits: south\x1b[0m\n") {
+        throw std::runtime_error("preserve blank lines and strip house controls before coloring the room");
+    }
+    for (const auto& invalid : {Bytes{}, Bytes{'\n', 'X'}, Bytes{'X', '\n', 0, 'Y'}}) {
+        body = invalid;
+        if (render(view(), false) != fallback) {
+            throw std::runtime_error("ignore house files with an empty title or embedded NUL");
+        }
+    }
+}
+
+void house_practice() {
+    auto world = house();
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee, nextmud::Practice::house);
+    if (scout.location() != RoomId{1, 2} || scout.command("s").name != "Pond" ||
+        scout.command("l n").name != "Lantern Loft" || scout.command("n").lines.size() != 3 ||
+        Explorer(pack, trainee).location() != start) {
+        throw std::runtime_error("house practice selects a bundled room with a return trip only when requested");
+    }
+    const auto no_start = [&] {
+        const Pack invalid(encode_pack(world));
+        try {
+            Explorer player(invalid, trainee, nextmud::Practice::house);
+        } catch (const std::runtime_error& error) {
+            if (std::string_view(error.what()) == "no suitable house practice room in pack") {
+                return;
+            }
+            throw;
+        }
+        throw std::runtime_error("house practice must not start on a restricted or incomplete round trip");
+    };
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    auto& loft = world.definitions.at({Kind::room, 1, 2}).image;
+    for (auto* room : {&loft, &pond}) {
+        for (auto offset : {0x43c, 0x5fa}) {
+            (*room)[offset] = 1;
+            no_start();
+            (*room)[offset] = 0;
+        }
+    }
+    test_data::put32(pond, 0x338, 0);
+    no_start();
+    test_data::put32(pond, 0x338, 2);
+    world.descriptions.clear();
+    no_start();
+}
+
 void brief_refresh() {
     auto world = trail();
     std::copy_n("Ripples", 7, world.definitions.at({Kind::room, 1, 1}).image.data() + 314);
@@ -1711,6 +1845,11 @@ int main() {
         unsupported_bash();
         invalid_bash_roll();
         door_return_trip();
+        house_look();
+        house_views();
+        unavailable_house();
+        house_body();
+        house_practice();
         brief_refresh();
         visible_exits();
         mode_shortcuts();
