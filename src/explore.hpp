@@ -70,7 +70,7 @@ private:
     enum class View { full, brief, exits };
     enum class Door { locked, closed, open };
     [[nodiscard]] Reply describe(archive::Bytes room, View view = View::full);
-    [[nodiscard]] Door state(DoorKey key, const Exit& exit) const;
+    [[nodiscard]] Door state(DoorKey key) const;
     [[nodiscard]] int roll(int upper) const;
     [[nodiscard]] Reply operate(DoorKey key, std::string_view verb, const Exit& exit);
     const Pack& pack_;

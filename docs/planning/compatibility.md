@@ -293,13 +293,23 @@ of `2 * (Intellect + Agility + 10) / 7`, add all signed values for 37 and 180
 on both records and floor the result at zero. This models a fresh character,
 not original creation restrictions or progression.
 
-**Door policy.** Only character sessions recognize reciprocal type 7 exits in
-opposite slots between distinct rooms. Both sides must start locked (first
-parameter 2), with parameters three and four zero. Exclude the pair if either
-room has a nonzero `u16` at `0x5FA` or `u32` at `0x600` to avoid unsupported
-spell effects. The second parameter is a signed modifier for the side in use.
-The practice start prefers the first ordinary round-trip room with a positive
-modifier on a supported door.
+**Startup evidence.** The NT module's `_preload_and_generate_buffers` sets
+parameter 1 to 2 (locked) for ordinary doors and gates during initial room
+setup, even if the stored value is 0 (open). The buffer reinitialization
+path can skip this step. This is static evidence, not a live comparison.
+
+**Door policy.** Treat each temporary character session as a fresh world.
+Start supported doors and gates locked. Never repeat this step on a room
+visit or write it back to the pack. Future saved worlds must restore their
+own state rather than apply fresh-world defaults.
+
+Require reciprocal type 7 exits in opposite slots between distinct rooms.
+Both sides must have the same stored first parameter (0 or 2), with parameters
+three and four zero. Exclude the pair if either room has a nonzero `u16` at
+`0x5FA` or `u32` at `0x600` to avoid unsupported spell effects. The second
+parameter is a signed modifier for the side in use. Of 1,604 stock directions,
+1,110 qualify, including 62 stored as open. The practice start prefers the
+first ordinary round-trip room with a positive modifier on a supported door.
 
 Picking requires positive skill and a roll strictly below skill plus modifier.
 The original call supplies bounds 0 and 100. NextMUD rolls uniformly from 0
@@ -318,11 +328,11 @@ The exit list calls vertical gates trap doors. The two closed states use the
 same exit label but different capitalization in the movement denial.
 
 **Gate policy.** Only character sessions recognize reciprocal type 11 pairs
-between distinct rooms with matching initial state 0 or 2. Apply the same
+between distinct rooms with matching stored state 0 or 2. Apply the same
 opposite-slot, trailing-parameter and room spell checks as for ordinary doors.
 Use the door picking rule and shared session state. Do not infer key use,
-timers or mixed door/gate pairs. Of 164 stock directions, 98 start locked
-and 12 open under this policy. The other 54 stay hidden. `--practice-gate`
+timers or mixed door/gate pairs. Of 164 stock directions, 110 start locked,
+including 12 stored as open. The other 54 stay hidden. `--practice-gate`
 requires a locked gate with a positive picking modifier and an independent
 ordinary round trip. It never falls back to a different start.
 
