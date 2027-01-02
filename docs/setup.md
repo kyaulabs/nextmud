@@ -210,6 +210,8 @@ that gives a picking bonus. If none qualifies, the default start applies.
 * `stats` or `status` (`st`, `sta`, `stat`, `statu`) shows race, class, level,
   Intellect, Willpower, Agility, Charm, Perception and Picklocks.
   **`s` always means south.**
+* `health` (`he`) shows current and maximum hit points (HP) and the percentage
+  remaining. `hel` still means `help`. HP lasts for one session.
 * `inventory` (`i` or `inve` and longer prefixes) lists your items and keys.
   Encumbrance includes key weight and changes as you pick up or drop items.
   It shows the percentage of capacity used, rounded down: None (0–16%, gray),
@@ -235,6 +237,11 @@ that gives a picking bonus. If none qualifies, the default start applies.
   `lo` still means `look`. You cannot relock an ordinary door or gate from
   a side that gives a picking bonus. Locking a key door takes no key or
   charge, but you'll need a usable key to unlock it again.
+* `bash <direction>` (`bas`) uses Strength instead of Picklocks. Success
+  opens an ordinary door or gate on both sides without moving you. It does
+  not work on key doors. Each attempt can cost 1–3 HP, even against an
+  already open door. Damage shows your remaining HP. There is no healing
+  yet. At zero HP the session ends; restart to create a fresh character.
 * `search <direction>` (`sea`) uses Perception to find a hidden exit. `se`
   still means southeast. A failed search reveals nothing. You can try again.
 
@@ -242,6 +249,9 @@ With Picklocks and a south door at the default character start, retry `pi s`
 until it unlocks. Try `loc s` from the bonus side, then `op s`, `s`, `cl n`,
 `loc n`. If `op n` reports a lock, retry `pi n` until it unlocks, then type
 `op n` and `n` to return.
+
+To try the south door without Picklocks, check `he`, then type `bas s`.
+Check `he` again after a miss. On success, type `s`, then `n` to return.
 
 To start beside a locked gate with a picking bonus and a separate return
 route, add `--practice-gate`. This changes your starting room, not your skill.
@@ -271,7 +281,7 @@ Discoveries last until you quit.
 Use only one practice option at a time. Both require a character and a
 suitable room. Only [simple paired doors, gates and passages](planning/compatibility.md#local-exploration)
 are supported. Other restricted routes stay hidden. Bare `search` (items),
-bashing, timed resets, traps, equipment and character saves are not enabled.
+combat, timed resets, traps, equipment and character saves are not enabled.
 
 On a color terminal, room titles use bright cyan, descriptions light gray,
 items cyan, exits green and blocked movement bright red. The terminal palette determines

@@ -82,6 +82,38 @@ nextmud::World school() {
     return world;
 }
 
+void health() {
+    auto world = school();
+    auto& race = world.definitions.at({Kind::race, 7}).image;
+    auto& role = world.definitions.at({Kind::clas, 9}).image;
+    test_data::put16(race, 38, 33);
+    test_data::put16(race, 44, 0xfffe);
+    test_data::put16(role, 32, 7);
+    test_data::put16(race, 54, 88);
+    test_data::put16(race, 76, 3);
+    test_data::put16(role, 44, 88);
+    test_data::put16(role, 74, 0xffff);
+    // 33/2 - 2 + 7 + (33-50)/16 + 3 - 1 = 22, truncating toward zero.
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    for (auto word : {"he", "HeA", "heal", "healt", "health"}) {
+        if (render(scout.command(word), false) != "Health:    22/22    [100%]\n" ||
+            Explorer(pack).command(word).event != Event::unknown) {
+            throw std::runtime_error("show level-one health from race, class and signed bonuses for characters");
+        }
+    }
+    test_data::put16(race, 38, 0xffff);
+    const Pack high(encode_pack(world));
+    if (render(Explorer(high, trainee).command("he"), false) != "Health: 32767/32767 [100%]\n") {
+        throw std::runtime_error("bound maximum HP to a positive signed 16-bit value");
+    }
+    if (render(scout.command("he"), true) != "\x1b[0;37mHealth:    22/22    [100%]\x1b[0m\n" ||
+        scout.command("hel").event != Event::help || scout.command("h").event != Event::unknown ||
+        scout.command("health extra").event != Event::unknown || scout.command("heals").event != Event::unknown) {
+        throw std::runtime_error("keep health gray, distinct from help and free of trailing arguments");
+    }
+}
+
 void character_stats() {
     const Pack pack(encode_pack(school()));
     Explorer smith(pack, {"hill folk", "SMITH"});
@@ -1071,6 +1103,114 @@ void door_shortcuts() {
     }
 }
 
+void invalid_bash_roll() {
+    const Pack pack(encode_pack(workshop()));
+    Explorer scout(pack, trainee, nextmud::Practice::doors, [](int upper) { return upper == 100 ? 0 : upper; });
+    try {
+        (void)scout.command("bas nw");
+    } catch (const std::out_of_range&) {
+        if (scout.command("op nw").event == Event::locked && scout.command("he").health.current == 1) {
+            return;
+        }
+    }
+    throw std::runtime_error("invalid damage roll cannot partially open a door or harm a character");
+}
+
+void unsupported_bash() {
+    const Pack pack(encode_pack(vault()));
+    Explorer scout(pack, trainee, nextmud::Practice::doors, [](int) -> int {
+        throw std::runtime_error("unsupported bashes must not roll for damage");
+    });
+    for (auto word : {"bash w", "bas e", "bash n", "bash s", "bash nw"}) {
+        if (scout.command(word).event != Event::unavailable || Explorer(pack).command(word).event != Event::unknown) {
+            throw std::runtime_error("never bash key doors, disclose hidden paths or enable combat");
+        }
+    }
+    for (auto word : {"b w", "ba w", "bas", "bash", "bash w extra", "bashx w", "bash no"}) {
+        if (scout.command(word).event != Event::unknown) {
+            throw std::runtime_error("a directional bash needs bas or bash and exactly one direction");
+        }
+    }
+    if (scout.command("op w").event != Event::locked || scout.command("g iron").event != Event::taken ||
+        scout.command("use iron w").event != Event::unlocked || scout.command("bash w").event != Event::unavailable ||
+        !key_charges_are(scout, {1}) || scout.command("op w").event != Event::opened) {
+        throw std::runtime_error("bash cannot bypass a key or change its charges");
+    }
+}
+
+void fatal_bash() {
+    const Pack pack(encode_pack(workshop())); // Missing health bonuses: clamp the starting HP to one.
+    Explorer scout(pack, trainee, nextmud::Practice::doors, [](int upper) { return upper == 100 ? 0 : 2; });
+    std::istringstream input("bash nw\nnw\nhealth\n");
+    std::ostringstream output;
+    run_console(scout, input, output, false);
+    if (!output.str().ends_with("> You bashed the door open.\nYou take 3 damage for bashing the door!\n"
+                                "Health:     0/1     [0%]\nSession ended at zero health.\n") ||
+        input.peek() != 'n' || scout.command("nw").event != Event::quit || scout.location() != RoomId{2, 2} ||
+        render(Explorer(pack, trainee).command("health"), false) != "Health:     1/1     [100%]\n") {
+        throw std::runtime_error("zero HP ends this session before the next prompt, read or action");
+    }
+}
+
+void bash_open_exit() {
+    auto world = gatehouse(0);
+    test_data::put16(world.definitions.at({Kind::race, 7}).image, 38, 66); // 34 HP.
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee, nextmud::Practice::doors, [](int) { return 0; });
+    if (render(scout.command("bash w"), false) != "The gate is already open.\n"
+                                                 "You take 1 damage for bashing the door!\nHealth:    33/34    [97%]\n" ||
+        scout.command("w").name != "Vault" || scout.command("e").name != "Pond") {
+        throw std::runtime_error("the already-open bash response still reaches the injury check");
+    }
+}
+
+void bash_injury() {
+    auto world = gatehouse();
+    test_data::put16(world.definitions.at({Kind::race, 7}).image, 38, 50); // 25 HP.
+    const Pack pack(encode_pack(world));
+    Explorer hurt(pack, trainee, nextmud::Practice::doors, [](int upper) { return upper == 100 ? 24 : upper - 1; });
+    Explorer safe(pack, trainee, nextmud::Practice::doors, [](int) { return 25; });
+    if (render(hurt.command("bash w"), true) != "You bashed the gate open.\nYou take 3 damage for bashing the door!\n"
+                                               "\x1b[0;37mHealth:    22/25    [88%]\x1b[0m\n" ||
+        hurt.command("w").name != "Vault" || hurt.command("cl e").event != Event::gate_closed ||
+        render(hurt.command("bas e"), false) != "Your attempts to bash through fail!\n"
+                                                "You take 3 damage for bashing the door!\nHealth:    19/25    [76%]\n" ||
+        render(hurt.command("he"), false) != "Health:    19/25    [76%]\n" ||
+        render(safe.command("bas w"), false) != "You bashed the gate open.\n" ||
+        render(safe.command("he"), false) != "Health:    25/25    [100%]\n") {
+        throw std::runtime_error("a separate roll below 25 hurts on gate success or failure in just this session");
+    }
+}
+
+void bash_gate() {
+    const Pack pack(encode_pack(gatehouse()));
+    // Strength 20 + 75 on the near side. Equality fails, 94 succeeds.
+    Explorer miss(pack, trainee, nextmud::Practice::doors, [](int) { return 95; });
+    Explorer hit(pack, trainee, nextmud::Practice::doors, [](int) { return 94; });
+    const std::string failure = "Your attempts to bash through fail!\n";
+    if (render(miss.command("bash w"), true) != failure || miss.command("op w").event != Event::gate_locked ||
+        miss.command("l w").name != "Vault" || render(hit.command("bash west"), true) != "You bashed the gate open.\n" ||
+        hit.command("w").name != "Vault" || hit.command("cl e").event != Event::gate_closed ||
+        render(hit.command("bas e"), false) != failure || hit.command("op e").event != Event::gate_opened) {
+        throw std::runtime_error("gate bashing checks local Strength odds and preserves the latch on failure");
+    }
+}
+
+void bash_door() {
+    auto world = workshop();
+    test_data::put16(world.definitions.at({Kind::race, 7}).image, 38, 50);
+    test_data::put16(world.definitions.at({Kind::room, 2, 2}).image, 0x39c + 2 * 5, 80);
+    const Pack pack(encode_pack(world));
+    Explorer smith(pack, {"Hill Folk", "Smith"}, nextmud::Practice::doors, [](int upper) { return upper - 1; });
+    if (render(smith.command("BaS\tnorthw"), false) != "You bashed the door open.\n" ||
+        render(smith.command("bash nw"), false) != "The door is already open.\n" ||
+        smith.location() != RoomId{2, 2} || smith.command("lo nw").name != "Loft" ||
+        smith.command("nw").name != "Loft" || smith.command("se").name != "Porch" ||
+        Explorer(pack, trainee).command("open nw").event != Event::locked) {
+        throw std::runtime_error("bash opens both sides without Picklocks, moving or changing another session");
+    }
+}
+
 void relock_door() {
     auto world = workshop();
     // Walk around the door to check the lock from the other side.
@@ -1518,6 +1658,7 @@ int main() {
     try {
         look();
         character_stats();
+        health();
         empty_inventory();
         room_items();
         pickup();
@@ -1561,6 +1702,13 @@ int main() {
         lock_visibility();
         door_shortcuts();
         relock_door();
+        bash_door();
+        bash_gate();
+        bash_injury();
+        bash_open_exit();
+        fatal_bash();
+        unsupported_bash();
+        invalid_bash_roll();
         door_return_trip();
         brief_refresh();
         visible_exits();

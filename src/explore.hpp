@@ -12,11 +12,12 @@
 namespace nextmud {
 
 enum class Event {
-    room, exits, brief, verbose, stats, blocked, locked, closed_door, pick_failed, unlocked, opened, closed,
+    room, exits, brief, verbose, stats, health, blocked, locked, closed_door, pick_failed, unlocked, opened, closed,
     gate_locked, gate_pick_failed, gate_unlocked, gate_opened, gate_closed, gate_already_open, gate_not_open,
     blocked_locked_gate, blocked_closed_gate,
     no_exit, lock_missing_direction, lock_invalid_direction, no_lock_benefit,
     relocked, close_before_lock, gate_relocked, gate_close_before_lock,
+    door_bashed, gate_bashed, bash_failed, bash_open_door, bash_open_gate,
     search_miss, discovered, inventory, keys, taken, dropped, full, floor_full,
     help, topics, resource, unavailable, quit, unknown
 };
@@ -37,6 +38,12 @@ struct Reply {
     std::vector<CarriedItem> carried{};
     int weight{};
     int capacity{};
+    Health health{};
+    int damage{};
+
+    [[nodiscard]] bool ends_session() const {
+        return event == Event::quit || (health.maximum > 0 && health.current == 0);
+    }
 };
 
 inline constexpr std::size_t max_command = 256;
@@ -51,8 +58,10 @@ public:
     Explorer(Pack&&) = delete;
     Explorer(const Pack& pack, RoomId start);
     Explorer(Pack&&, RoomId) = delete;
-    Explorer(const Pack& pack, CharacterChoice choice, Practice practice = Practice::doors);
-    Explorer(Pack&&, CharacterChoice, Practice = Practice::doors) = delete;
+    // Optional deterministic rolls for replay. Each result must be in [0, upper).
+    using Roll = int (*)(int upper);
+    Explorer(const Pack& pack, CharacterChoice choice, Practice practice = Practice::doors, Roll roll = nullptr);
+    Explorer(Pack&&, CharacterChoice, Practice = Practice::doors, Roll = nullptr) = delete;
     [[nodiscard]] RoomId location() const { return location_; }
     [[nodiscard]] Reply command(std::string_view input);
 private:
@@ -60,11 +69,13 @@ private:
     enum class Door { locked, closed, open };
     [[nodiscard]] Reply describe(archive::Bytes room, View view = View::full);
     [[nodiscard]] Door state(DoorKey key, const Exit& exit) const;
+    [[nodiscard]] int roll(int upper) const;
     [[nodiscard]] Reply operate(DoorKey key, std::string_view verb, const Exit& exit);
     const Pack& pack_;
     RoomId location_;
     Record room_;
     bool brief_{};
+    Roll roll_{};
     std::optional<Character> character_;
     Inventory inventory_;
     std::map<DoorKey, Door> doors_;

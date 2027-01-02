@@ -265,7 +265,7 @@ to 99; the original endpoint convention is unverified. Success unlocks without
 opening. Both locked and unlocked doors appear closed until opened. Only open
 doors permit movement and directional inspection. Closing does not relock.
 The session stores changes by the lower room ID and its direction slot, never
-in the pack. Timed resets and bashing remain unsupported.
+in the pack. Timed resets remain unsupported.
 
 **Gate evidence.** The NT movement routine blocks a type 11 exit when
 parameter 1 is 1 (closed) or 2 (locked). Directional look follows the ordinary
@@ -335,6 +335,28 @@ NextMUD applies `lock` (`loc`) only to the supported pairs above. It changes
 both sides in the current session and never spends a key charge. Unsupported
 and undiscovered routes get the same response as missing exits. The NT
 combat checks and action delays are outside the local console's scope.
+
+**Temporary health.** At level one, take half the race's starting Vitality
+(`u16` at offset 38), then add the signed 16-bit race and class HP values at
+44 and 32 respectively, `(Vitality - 50) / 16` and ability 88 modifiers.
+Truncate each division toward zero. This follows the NT stat calculation
+without equipment, progression or temporary bonuses. NextMUD clamps the
+result to 1–32,767 and starts at full HP. `health` (`he`) uses the HP-only
+format and rounds the remaining percentage down. Mana is not modeled.
+
+**Bashing evidence.** The NT directional `bash` path accepts types 7 and 11.
+A roll below Strength plus the local signed picking modifier opens the pair
+without moving the character. A separate roll below 25 triggers damage on
+success, failure or an already open exit. The injury message refers to a
+door even for a gate. The roll calls supply bounds 0 and 100 for the checks
+and 1 and 4 for the damage. The original endpoints remain unverified.
+
+**Bashing policy.** `bas` and `bash` require one direction and a supported
+ordinary door or gate. Use uniform 0–99 rolls and 1–3 damage. Do not treat
+non-door targets as attacks or allow bashing to bypass a key. Show health
+after damage and end the temporary session at zero HP, before reading another
+command. This is not the original death or recovery sequence. Combat delays,
+regeneration and respawns are deferred.
 
 **Search evidence.** The NT module computes Perception as the integer part of
 `(5 * Intellect + 2 * Willpower + Charm) / 8` plus ability 77. One stock race
