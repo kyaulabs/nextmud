@@ -282,6 +282,23 @@ std::string render(const Reply& reply, bool color) {
             return out + (reply.name == "up" ? "above you.\n" : "below you.\n");
         }
         return display(out + "to the " + reply.name + ".", false);
+    case Event::lock_missing_direction:
+    case Event::lock_invalid_direction:
+        line("\x1b[1;31m", reply.event == Event::lock_missing_direction
+                                ? "Syntax: LOCK {Direction}" : "Syntax: LOCK {direction}");
+        return out;
+    case Event::no_exit:
+        if (reply.name == "up" || reply.name == "down") {
+            line("\x1b[1;31m", "There are no exits " + reply.name + "wards!");
+        } else {
+            line("\x1b[1;31m", display("There are no exits to the " + reply.name + "!", false));
+        }
+        return out;
+    case Event::no_lock_benefit: return "There is no benefit to locking in that direction.\n";
+    case Event::relocked: return "The door is now locked.\n";
+    case Event::close_before_lock: return "You must close the door before you may lock it.\n";
+    case Event::gate_relocked: return "The gate is now locked.\n";
+    case Event::gate_close_before_lock: return "You must close the gate before you may lock it.\n";
     case Event::locked: return "The door is locked.\n";
     case Event::unlocked: return "You unlock the door.\n";
     case Event::opened: return "You open the door.\n";
