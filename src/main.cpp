@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <exception>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string_view>
 #include <unistd.h>
@@ -48,9 +49,17 @@ int main(int argc, char** argv) {
     const std::string_view command = argc > 1 ? argv[1] : "";
     const bool verify = command == "--pack" && mode == "--verify";
     const std::string_view option = argc == 8 ? argv[7] : "";
-    const bool search = option == "--practice-search";
-    const bool gate = option == "--practice-gate";
-    const bool character = (argc == 7 || search || gate) && command == "--pack" &&
+    std::optional<nextmud::Practice> practice;
+    if (argc == 7) {
+        practice = nextmud::Practice::doors;
+    } else if (option == "--practice-search") {
+        practice = nextmud::Practice::search;
+    } else if (option == "--practice-gate") {
+        practice = nextmud::Practice::gate;
+    } else if (option == "--practice-house") {
+        practice = nextmud::Practice::house;
+    }
+    const bool character = practice && command == "--pack" &&
                            std::string_view(argv[3]) == "--console" && std::string_view(argv[4]) == "--character";
     const bool console = character || (command == "--pack" && mode == "--console");
     const bool check = command == "--import" && (mode == "--check-archives" ||
@@ -62,16 +71,14 @@ int main(int argc, char** argv) {
                      "       nextmud --import <ZIP or directory> --output <world.pack>\n"
                      "       nextmud --pack <world.pack> --verify\n"
                      "       nextmud --pack <world.pack> --console [--character <race> <class> "
-                     "[--practice-search|--practice-gate]]\n";
+                     "[--practice-search|--practice-gate|--practice-house]]\n";
         return 2;
     }
     try {
         if (verify || console) {
             const auto pack = nextmud::read_pack(argv[2]);
             if (console) {
-                const auto practice = search ? nextmud::Practice::search :
-                                      gate ? nextmud::Practice::gate : nextmud::Practice::doors;
-                auto player = character ? nextmud::Explorer(pack, {argv[5], argv[6]}, practice)
+                auto player = character ? nextmud::Explorer(pack, {argv[5], argv[6]}, *practice)
                                         : nextmud::Explorer(pack);
                 const bool color = isatty(STDOUT_FILENO) && !std::getenv("NO_COLOR");
                 nextmud::run_console(player, std::cin, std::cout, color);

@@ -207,6 +207,11 @@ void verifies_pack(const fs::path& root) {
         before != fs::last_write_time(path)) {
         throw std::runtime_error("gate practice needs a character and must not fall back to an ordinary room");
     }
+    if (run(path, "--console", "--pack", "--practice-house") != 2 ||
+        run(path, "--console", "--pack", "--character", "a", "A", "--practice-house") != 1 ||
+        before != fs::last_write_time(path)) {
+        throw std::runtime_error("house practice requires a character and reports a missing practice room");
+    }
     const auto link = root / "linked.pack";
     fs::create_symlink(path.filename(), link);
     if (run(link, "--verify", "--pack") != 1 || run(path, "--verify") != 2) {
