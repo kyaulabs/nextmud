@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.15.0) [0.15.0](https://github.com/kyaulabs/nextmud/compare/v0.14.0...v0.15.0) - (2027-01-02)
+
+### 🔮 Misc
+
+- [Pi] Track project settings and ignore local npm files ([c44b321](https://github.com/kyaulabs/nextmud/commit/c44b321d4146506bdf8efa784415767d8e1667fc755f39fa84575d043dfd1f17))
+
+### 🚀 Features
+
+- [Console] Relock paired doors and gates ([918e54d](https://github.com/kyaulabs/nextmud/commit/918e54dddc7368f2f35313ce67119e39b526e7fa2a232abaf8a432af62e3ed25))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.14.0) [0.14.0](https://github.com/kyaulabs/nextmud/compare/v0.13.1...v0.14.0) - (2027-01-02)
 
 ### 🚀 Features
