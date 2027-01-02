@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.20.0) [0.20.0](https://github.com/kyaulabs/nextmud/compare/v0.19.0...v0.20.0) - (2027-01-02)
+
+### 🚀 Features
+
+- [Console] Start paired doors and gates locked in fresh sessions ([725daa3](https://github.com/kyaulabs/nextmud/commit/725daa32a39aa61094bc785887dabb80f6ee32d5acc377615594dbac4f1b80f4))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.19.0) [0.19.0](https://github.com/kyaulabs/nextmud/compare/v0.18.0...v0.19.0) - (2027-01-02)
 
 ### 🚀 Features
