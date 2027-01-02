@@ -341,6 +341,140 @@ nextmud::World vault() {
     return world;
 }
 
+nextmud::World gatehouse(std::uint32_t state = 2) {
+    auto world = vault();
+    auto& near = world.definitions.at({Kind::room, 1, 1}).image;
+    auto& far = world.definitions.at({Kind::room, 1, 3}).image;
+    test_data::put16(near, 0x360 + 3 * 2, 11);
+    test_data::put32(near, 0x374 + 3 * 4, state);
+    test_data::put16(near, 0x39c + 3 * 2, 75); // Guaranteed for Scout, never for Smith.
+    test_data::put16(far, 0x360 + 2 * 2, 11);
+    test_data::put32(far, 0x374 + 2 * 4, state);
+    test_data::put16(far, 0x39c + 2 * 2, 0xffe7); // -25 on the return side.
+    return world;
+}
+
+void closed_gate() {
+    const Pack pack(encode_pack(gatehouse()));
+    Explorer scout(pack, trainee);
+    if (render(scout.command("exits"), false) != "Exits: north, closed gate west, northeast\n" ||
+        render(scout.command("l w"), false) != "Vault\nExits: closed gate east\n" ||
+        render(scout.command("w"), true) != "\x1b[1;31mThe gate is closed!\x1b[0m\n" ||
+        scout.location() != start || Explorer(pack).command("look w").event != Event::blocked ||
+        render(Explorer(pack).command("exits"), false) != "Exits: north, northeast\n") {
+        throw std::runtime_error("characters can see through a locked gate without passing through it");
+    }
+}
+
+void gate_lock() {
+    const Pack pack(encode_pack(gatehouse()));
+    Explorer smith(pack, {"Hill Folk", "Smith"});
+    if (render(smith.command("pi w"), false) != "Your skill fails you this time.\n" ||
+        smith.command("g iron").event != Event::taken || smith.command("use iron w").event != Event::unavailable ||
+        !key_charges_are(smith, {2}) || render(smith.command("op w"), false) != "The gate is locked.\n") {
+        throw std::runtime_error("neither a bonus alone nor an unrelated key can unlock a gate");
+    }
+    Explorer scout(pack, trainee);
+    if (render(scout.command("pick west"), false) != "You successfully unlocked the gate.\n" ||
+        render(scout.command("w"), true) != "\x1b[1;31mThe gate is Closed!\x1b[0m\n" ||
+        render(scout.command("pick w"), false) != "Your skill fails you this time.\n" ||
+        render(scout.command("l w"), false) != "Vault\nExits: closed gate east\n" || scout.location() != start ||
+        render(smith.command("open west"), false) != "The gate is locked.\n") {
+        throw std::runtime_error("picking a gate unlocks without opening or affecting another session");
+    }
+}
+
+void gate_round_trip() {
+    const Pack pack(encode_pack(gatehouse()));
+    Explorer scout(pack, trainee);
+    if (scout.command("pi w").event != Event::gate_unlocked ||
+        render(scout.command("op west"), false) != "The gate is now open.\n" ||
+        render(scout.command("exits"), false) != "Exits: north, open gate west, northeast\n" ||
+        render(scout.command("w"), false) != "Vault\nExits: open gate east\n" ||
+        render(scout.command("cl e"), false) != "The gate is now closed.\n" ||
+        render(scout.command("e"), false) != "The gate is Closed!\n" || scout.location() != RoomId{1, 3} ||
+        scout.command("look east").exits != std::vector<std::string>{"north", "closed gate west", "northeast"} ||
+        render(scout.command("open e"), false) != "The gate is now open.\n" ||
+        scout.command("east").name != "Pond" || scout.location() != start ||
+        render(Explorer(pack, trainee).command("open w"), false) != "The gate is locked.\n") {
+        throw std::runtime_error("share gate changes across a round trip and close without relocking");
+    }
+}
+
+void open_gate() {
+    const Pack pack(encode_pack(gatehouse(0)));
+    Explorer smith(pack, {"Hill Folk", "Smith"});
+    if (render(smith.command("w"), false) != "Vault\nExits: open gate east\n" ||
+        render(smith.command("close e"), false) != "The gate is now closed.\n" ||
+        smith.command("e").event != Event::blocked_closed_gate ||
+        smith.command("l e").exits != std::vector<std::string>{"north", "closed gate west", "northeast"} ||
+        Explorer(pack, trainee).command("west").name != "Vault" ||
+        smith.command("op e").event != Event::gate_opened || smith.command("e").name != "Pond") {
+        throw std::runtime_error("honor an initially open gate in both directions and keep changes session-local");
+    }
+}
+
+void repeated_gate_commands() {
+    const Pack pack(encode_pack(gatehouse(0)));
+    Explorer scout(pack, trainee);
+    if (render(scout.command("open w"), false) != "The gate was already open.\n" ||
+        scout.command("close w").event != Event::gate_closed ||
+        render(scout.command("close w"), true) !=
+            "\x1b[1;31mThat gate is not open. Closing it will do nothing!\x1b[0m\n" ||
+        scout.command("w").event != Event::blocked_closed_gate || scout.command("op w").event != Event::gate_opened) {
+        throw std::runtime_error("report redundant gate operations without changing the latch");
+    }
+}
+
+void vertical_gate() {
+    auto world = school();
+    auto& lower = world.definitions.at({Kind::room, 1, 1}).image;
+    auto& upper = world.definitions.at({Kind::room, 1, 2}).image;
+    test_data::put16(lower, 0x360 + 8 * 2, 11);
+    test_data::put32(upper, 0x338 + 9 * 4, 1);
+    test_data::put16(upper, 0x360 + 9 * 2, 11);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    if (render(scout.command("exits"), false) != "Exits: north, northeast, open trap door above\n" ||
+        render(scout.command("u"), false) != "Ridge\nExits: south, open trap door below\n" ||
+        scout.command("close d").event != Event::gate_closed ||
+        render(scout.command("l down"), false).find("closed trap door above") == std::string::npos ||
+        scout.command("d").event != Event::blocked_closed_gate ||
+        scout.command("s").name != "Pond" || scout.command("up").event != Event::blocked_closed_gate) {
+        throw std::runtime_error("label vertical gates as trap doors and keep parallel exits independent");
+    }
+}
+
+void unsupported_gates() {
+    for (int field = 0; field < 8; ++field) {
+        auto world = gatehouse();
+        auto& near = world.definitions.at({Kind::room, 1, 1}).image;
+        auto& far = world.definitions.at({Kind::room, 1, 3}).image;
+        switch (field) {
+        case 0: test_data::put32(far, 0x338 + 8, 2); break;
+        case 1: test_data::put16(far, 0x360 + 4, 7); break;
+        case 2: test_data::put32(far, 0x374 + 8, 0); break;
+        case 3: test_data::put32(near, 0x3b0 + 12, 1); break;
+        case 4: test_data::put32(far, 0x3d8 + 8, 1); break;
+        case 5: test_data::put16(far, 0x5fa, 1); break;
+        case 6: test_data::put32(near, 0x338 + 12, 1); break;
+        case 7:
+            test_data::put32(near, 0x374 + 12, 1);
+            test_data::put32(far, 0x374 + 8, 1);
+            break;
+        default: throw std::logic_error("unknown gate fixture");
+        }
+        const Pack pack(encode_pack(world));
+        Explorer scout(pack, trainee);
+        if (render(scout.command("exits"), false) != "Exits: north, northeast\n" ||
+            scout.command("look w").event != Event::blocked || scout.command("w").event != Event::blocked ||
+            scout.command("pi w").event != Event::unavailable || scout.command("op w").event != Event::unavailable ||
+            scout.command("cl w").event != Event::unavailable || scout.location() != start) {
+            throw std::runtime_error("unsupported gate exposed or usable: " + std::to_string(field));
+        }
+    }
+}
+
 void key_door() {
     auto world = vault();
     auto& spare = add_item(world, 12, "Brass Key");
@@ -542,6 +676,38 @@ nextmud::World workshop() {
     locked(far, 6, 2);
     test_data::put16(first, 0x39c + 2 * 5, 75); // Scout succeeds even on a roll of 99.
     return world;
+}
+
+void gate_practice() {
+    auto world = workshop();
+    auto& porch = world.definitions.at({Kind::room, 2, 2}).image;
+    auto& loft = world.definitions.at({Kind::room, 2, 3}).image;
+    test_data::put16(porch, 0x360 + 5 * 2, 11);
+    test_data::put16(loft, 0x360 + 6 * 2, 11);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee, nextmud::Practice::gate);
+    if (Explorer(pack, trainee).location() != start || scout.location() != RoomId{2, 2} ||
+        scout.command("s").name != "Grove" || scout.command("n").name != "Porch" ||
+        scout.command("pi nw").event != Event::gate_unlocked) {
+        throw std::runtime_error("gate practice alone selects a locked bonus gate with an independent round trip");
+    }
+    test_data::put16(porch, 0x39c + 5 * 2, 0xffe7); // -25 cancels Scout's skill.
+    test_data::put16(loft, 0x39c + 6 * 2, 75); // Bonus, but no independent return route.
+    const Pack reversed(encode_pack(world));
+    Explorer walker(reversed, trainee);
+    if (walker.command("ne").name != "Grove" || walker.command("n").name != "Porch" ||
+        walker.command("pi nw").event != Event::gate_pick_failed || walker.command("nw").event != Event::blocked_locked_gate) {
+        throw std::runtime_error("a bonus on the far side must not replace a negative local modifier");
+    }
+    try {
+        (void)Explorer(reversed, trainee, nextmud::Practice::gate);
+    } catch (const std::runtime_error& error) {
+        if (std::string_view(error.what()) == "no suitable gate practice room in pack") {
+            return;
+        }
+        throw;
+    }
+    throw std::runtime_error("gate practice must not silently fall back or start at an isolated gate");
 }
 
 void practice_room() {
@@ -1282,6 +1448,13 @@ int main() {
         drop_across_maps();
         stacked_items();
         transfer_conflicts();
+        closed_gate();
+        gate_lock();
+        gate_round_trip();
+        open_gate();
+        repeated_gate_commands();
+        vertical_gate();
+        unsupported_gates();
         key_door();
         key_charges();
         duplicate_keys();
@@ -1291,6 +1464,7 @@ int main() {
         ambiguous_character();
         picklocks_skill();
         practice_room();
+        gate_practice();
         locked_door();
         unsupported_doors();
         picking_unlocks_only();
