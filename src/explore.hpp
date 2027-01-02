@@ -12,8 +12,9 @@
 namespace nextmud {
 
 enum class Event {
-    room, exits, brief, verbose, stats, health, blocked, locked, closed_door, pick_failed, unlocked, opened, closed,
+    room, exits, brief, verbose, stats, health, blocked, locked, pick_failed, unlocked, opened, closed,
     gate_locked, gate_pick_failed, gate_unlocked, gate_opened, gate_closed, gate_already_open, gate_not_open,
+    blocked_door_view, blocked_locked_door, blocked_closed_door, blocked_key_door,
     blocked_locked_gate, blocked_closed_gate,
     restricted, level_too_low, level_too_high, over_room_limit, low_arena_health,
     no_exit, lock_missing_direction, lock_invalid_direction, no_lock_benefit,

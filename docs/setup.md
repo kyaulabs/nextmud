@@ -177,7 +177,8 @@ You can type any prefix from the indicated minimum through the full word.
 For example, `l`, `lo`, `loo` and `look` all show the full room.
 
 * Press Enter for the room name and exits. `look north` or `l n` inspects an
-  accessible neighbor without moving. `exits` (`exi`) lists supported directions.
+  accessible neighbor without moving. `exits` (`exi`) shows the same
+  `Obvious exits:` list as the room view. `NONE!!!` means no exits are visible.
 * `brief` (`bri`) and `quiet` (`qu`) hide descriptions when moving. `verbose`
   (`verb`) restores them. The default is `verbose`.
 * Type a direction in full or use `n`, `s`, `e`, `w`, `ne`, `nw`, `se`, `sw`,
@@ -210,8 +211,8 @@ Characters skip rooms whose level cap is below their level. If every room
 excludes the character, the console reports an error.
 
 Each new character session starts with supported doors and gates locked,
-even if the pack marks them open. They look closed until opened. Walking
-away and coming back preserves your changes. Quitting discards them.
+even if the pack marks them open. They look closed until opened. Waiting
+or revisiting a room does not reset a lock. Quitting discards your changes.
 
 * `stats` or `status` (`st`, `sta`, `stat`, `statu`) shows race, class, level,
   Intellect, Willpower, Agility, Charm, Perception and Picklocks.

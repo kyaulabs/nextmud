@@ -217,7 +217,10 @@ std::string render(const Reply& reply, bool color) {
         }
         [[fallthrough]];
     case Event::exits: {
-        std::string exits = reply.exits.empty() ? "Exits: none" : "Exits:";
+        std::string exits = "Obvious exits:";
+        if (reply.exits.empty()) {
+            exits += " NONE!!!";
+        }
         for (std::size_t i = 0; i < reply.exits.size(); ++i) {
             exits += i == 0 ? " " : ", ";
             exits += reply.exits[i];
@@ -349,9 +352,14 @@ std::string render(const Reply& reply, bool color) {
         // The NT messages differ only in the capitalization of Closed.
         line("\x1b[1;31m", reply.event == Event::blocked_locked_gate ? "The gate is closed!" : "The gate is Closed!");
         return out;
-    case Event::closed_door:
-        line("\x1b[1;31m", "The door is closed.");
+    case Event::blocked_closed_door:
+    case Event::blocked_locked_door:
+        line("\x1b[1;31m", reply.event == Event::blocked_locked_door ? "The door is closed!" : "The door is Closed!");
         return out;
+    case Event::blocked_key_door:
+        line("\x1b[1;31m", "There is a closed door in that direction!");
+        return out;
+    case Event::blocked_door_view: return "The door is closed in that direction!\n";
     case Event::over_room_limit:
     case Event::low_arena_health:
         line("\x1b[1;31m", reply.event == Event::over_room_limit ? room_limit :

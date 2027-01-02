@@ -708,11 +708,17 @@ Reply Explorer::command(std::string_view input) {
         // A gate obstructs movement, not sight. An ordinary or keyed door blocks both.
         if (key) {
             const auto door = state(*key);
-            if (door != Door::open && exit.type != gate_type) {
-                return {Event::closed_door};
+            if (door != Door::open && looking && exit.type != gate_type) {
+                return {Event::blocked_door_view};
             }
             if (door != Door::open && !looking) {
-                return {door == Door::locked ? Event::blocked_locked_gate : Event::blocked_closed_gate};
+                if (exit.type == gate_type) {
+                    return {door == Door::locked ? Event::blocked_locked_gate : Event::blocked_closed_gate};
+                }
+                if (exit.type == 2) {
+                    return {Event::blocked_key_door};
+                }
+                return {door == Door::locked ? Event::blocked_locked_door : Event::blocked_closed_door};
             }
         }
         // Searching reveals a way through, not a view of the destination.

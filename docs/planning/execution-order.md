@@ -196,8 +196,12 @@ useful diagnostic and a nonzero exit status.
   pairs and 55 gate pairs start locked, including 31 door pairs and six
   gate pairs stored as open. Local checks replayed all 74 affected sides
   and confirmed the stock practice starts did not change.
-- **Pending.** Verify timed resets, other gate, key and door types and
-  other hidden exit forms. Combat-related permissions wait for Phase 5.
+- **Complete for exit feedback.** Room views and `exits` share the same
+  heading and empty-list marker. Closed doors give different feedback for
+  inspection and movement. Gates still permit inspection.
+- **Pending.** Verify [reset timing](compatibility.md#local-exploration)
+  and one-sided relocking before enabling timers. Check other gate, key
+  and door types and other hidden exit forms. Combat-related permissions wait for Phase 5.
   Test changes to access rules on synthetic worlds before enabling them on stock packs.
 
 **Acceptance:** A repeatable console transcript traverses linked rooms, discovers
