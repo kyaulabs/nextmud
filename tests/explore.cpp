@@ -500,8 +500,27 @@ void vertical_gate() {
     }
 }
 
+void default_gate_reset_count() {
+    auto world = gatehouse(0);
+    test_data::put32(world.definitions.at({Kind::room, 1, 1}).image, 0x3b0 + 3 * 4, 1);
+    for (auto count : {0U, 1U}) {
+        test_data::put32(world.definitions.at({Kind::room, 1, 3}).image, 0x3b0 + 2 * 4, count);
+        const Pack pack(encode_pack(world));
+        Explorer smith(pack, {"Hill Folk", "Smith"}, nextmud::Practice::doors, [](int) { return 25; });
+        if (smith.command("l w").name != "Vault" || smith.command("w").event != Event::blocked_locked_gate ||
+            smith.command("pi w").event != Event::gate_pick_failed ||
+            smith.command("bas w").event != Event::gate_bashed ||
+            smith.command("w").name != "Vault" || smith.command("cl e").event != Event::gate_closed ||
+            smith.command("loc e").event != Event::gate_relocked ||
+            smith.command("e").event != Event::blocked_locked_gate ||
+            smith.command("op e").event != Event::gate_locked) {
+            throw std::runtime_error("keep sight, startup locks and manual relocking on gates with reset count one");
+        }
+    }
+}
+
 void unsupported_gates() {
-    for (int field = 0; field < 8; ++field) {
+    for (int field = 0; field < 9; ++field) {
         auto world = gatehouse();
         auto& near = world.definitions.at({Kind::room, 1, 1}).image;
         auto& far = world.definitions.at({Kind::room, 1, 3}).image;
@@ -509,13 +528,17 @@ void unsupported_gates() {
         case 0: test_data::put32(far, 0x338 + 8, 2); break;
         case 1: test_data::put16(far, 0x360 + 4, 7); break;
         case 2: test_data::put32(far, 0x374 + 8, 0); break;
-        case 3: test_data::put32(near, 0x3b0 + 12, 1); break;
+        case 3: test_data::put32(near, 0x3b0 + 12, 2); break;
         case 4: test_data::put32(far, 0x3d8 + 8, 1); break;
         case 5: test_data::put16(far, 0x5fa, 1); break;
         case 6: test_data::put32(near, 0x338 + 12, 1); break;
         case 7:
             test_data::put32(near, 0x374 + 12, 1);
             test_data::put32(far, 0x374 + 8, 1);
+            break;
+        case 8:
+            test_data::put32(near, 0x3b0 + 12, 1);
+            test_data::put32(far, 0x3b0 + 8, 0xffffffff);
             break;
         default: throw std::logic_error("unknown gate fixture");
         }
@@ -616,7 +639,7 @@ void duplicate_keys() {
 }
 
 void restricted_keys() {
-    for (int field = 0; field < 7; ++field) {
+    for (int field = 0; field < 8; ++field) {
         auto world = vault();
         auto& key = world.definitions.at({Kind::item, 11}).image;
         auto& room = world.definitions.at({Kind::room, 1, 3}).image;
@@ -628,6 +651,7 @@ void restricted_keys() {
         case 4: test_data::put16(key, 804, 1); break; // Use restrictions.
         case 5: test_data::put16(key, 758 + 38, 28); break; // Unsupported ability.
         case 6: key[1066] = 1; break; // Special depletion.
+        case 7: test_data::put32(room, 0x3b0 + 8, 1); break; // Not a reset count on a key door.
         default: throw std::logic_error("unknown key fixture");
         }
         const Pack pack(encode_pack(world));
@@ -805,6 +829,28 @@ void startup_practice() {
     }
 }
 
+void reset_count_practice() {
+    auto world = workshop();
+    auto& pond = world.definitions.at({Kind::room, 1, 1}).image;
+    auto& shed = world.definitions.at({Kind::room, 1, 3}).image;
+    test_data::put16(pond, 0x39c + 3 * 2, 75);
+    test_data::put32(shed, 0x3b0 + 2 * 4, 1);
+    for (auto count : {0U, 1U}) {
+        test_data::put32(pond, 0x3b0 + 3 * 4, count);
+        const Pack pack(encode_pack(world));
+        if (Explorer(pack, trainee).location() != RoomId{2, 2}) {
+            throw std::runtime_error("newly supported pairs must not displace the existing door practice start");
+        }
+    }
+    test_data::put16(pond, 0x360 + 3 * 2, 11);
+    test_data::put16(shed, 0x360 + 2 * 2, 11);
+    const Pack pack(encode_pack(world));
+    Explorer gate(pack, trainee, nextmud::Practice::gate);
+    if (gate.location() != start || gate.command("pi w").event != Event::gate_unlocked) {
+        throw std::runtime_error("gate practice accepts a bonus pair with an explicit default count");
+    }
+}
+
 void practice_room() {
     const Pack pack(encode_pack(workshop()));
     Explorer scout(pack, trainee);
@@ -849,6 +895,26 @@ void startup_door() {
     }
 }
 
+void default_door_reset_count() {
+    auto world = workshop();
+    auto& porch = world.definitions.at({Kind::room, 2, 2}).image;
+    auto& loft = world.definitions.at({Kind::room, 2, 3}).image;
+    test_data::put32(loft, 0x3b0 + 6 * 4, 1);
+    for (auto count : {0U, 1U}) {
+        test_data::put32(porch, 0x3b0 + 5 * 4, count);
+        const Pack pack(encode_pack(world));
+        Explorer scout(pack, trainee);
+        if (scout.location() != RoomId{2, 2} || scout.command("op nw").event != Event::locked ||
+            scout.command("l nw").event != Event::blocked_door_view ||
+            scout.command("pi nw").event != Event::unlocked ||
+            scout.command("op nw").event != Event::opened || scout.command("nw").name != "Loft" ||
+            scout.command("cl se").event != Event::closed || scout.command("op se").event != Event::opened ||
+            scout.command("se").name != "Porch" || Explorer(pack, trainee).command("op nw").event != Event::locked) {
+            throw std::runtime_error("treat an explicit reset count of one like the default on either door side");
+        }
+    }
+}
+
 void unsupported_doors() {
     for (int field = 0; field < 10; ++field) {
         auto world = workshop();
@@ -857,7 +923,7 @@ void unsupported_doors() {
         case 0: test_data::put32(far, 0x338 + 6 * 4, 1); break; // Not reciprocal.
         case 1: test_data::put16(far, 0x360 + 6 * 2, 2); break; // Key.
         case 2: test_data::put32(far, 0x374 + 6 * 4, 1); break; // Mismatched initial state.
-        case 3: test_data::put32(far, 0x3b0 + 6 * 4, 12); break;
+        case 3: test_data::put32(far, 0x3b0 + 6 * 4, 2); break;
         case 4: test_data::put32(far, 0x3d8 + 6 * 4, 12); break;
         case 5: test_data::put16(far, 0x5fa, 1); break;
         case 6: test_data::put16(far, 0x360 + 6 * 2, 11); break; // Gate.
@@ -2153,6 +2219,7 @@ int main() {
         startup_gate();
         repeated_gate_commands();
         vertical_gate();
+        default_gate_reset_count();
         unsupported_gates();
         key_door();
         relock_key_door();
@@ -2166,8 +2233,10 @@ int main() {
         practice_room();
         gate_practice();
         startup_practice();
+        reset_count_practice();
         locked_door();
         startup_door();
+        default_door_reset_count();
         unsupported_doors();
         picking_unlocks_only();
         opening_a_pair();

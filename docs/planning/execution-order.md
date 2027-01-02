@@ -167,7 +167,7 @@ useful diagnostic and a nonzero exit status.
   race/class combinations. No loose keys occur in the stock rooms. Synthetic
   tests cover matching keys, charge use, shared door state and failed transfers.
 - **Complete for simple paired gates.** Characters can look through closed
-  gates but must open them to pass. Local checks found 55 supported pairs.
+  gates but must open them to pass. Local checks found 59 supported pairs.
   With `--practice-gate`, all 75 skilled stock combinations completed a
   round trip and all 120 unskilled combinations failed to pick the gate.
 - **Complete for manual relocking.** Characters can relock eligible doors
@@ -192,13 +192,17 @@ useful diagnostic and a nonzero exit status.
   combinations returned at full HP and at the minimum HP. One point below
   the minimum, all could inspect the arena but none could enter. Only
   synthetic rooms denied entry on level: all stock caps admit level one.
-- **Complete for fresh-session locks.** All 555 supported ordinary door
-  pairs and 55 gate pairs start locked, including 31 door pairs and six
+- **Complete for fresh-session locks.** All 582 supported ordinary door
+  pairs and 59 gate pairs start locked, including 31 door pairs and six
   gate pairs stored as open. Local checks replayed all 74 affected sides
   and confirmed the stock practice starts did not change.
 - **Complete for exit feedback.** Room views and `exits` share the same
   heading and empty-list marker. Closed doors give different feedback for
   inspection and movement. Gates still permit inspection.
+- **Complete for default reset counts.** Accept 0 and 1 on either side of
+  ordinary doors and gates. This adds 27 door pairs and four gate pairs.
+  Local checks replayed all 62 added directions and confirmed that both
+  practice starts stayed the same for all 195 character combinations.
 - **Pending.** Verify [reset timing](compatibility.md#local-exploration)
   and one-sided relocking before enabling timers. Check other gate, key
   and door types and other hidden exit forms. Combat-related permissions wait for Phase 5.
