@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.19.0) [0.19.0](https://github.com/kyaulabs/nextmud/compare/v0.18.0...v0.19.0) - (2027-01-02)
+
+### 🚀 Features
+
+- [Console] Check room level caps and arena entry health ([83a0494](https://github.com/kyaulabs/nextmud/commit/83a0494498090e98ce1ed1429a0b5e49d3a347afe8749fc0c6250a97684f7656))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.18.0) [0.18.0](https://github.com/kyaulabs/nextmud/compare/v0.17.0...v0.18.0) - (2027-01-02)
 
 ### 🚀 Features
