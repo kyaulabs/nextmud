@@ -201,11 +201,11 @@ void room_items() {
     test_data::put32(pond, 0x470, 15);
     const Pack pack(encode_pack(world));
     Explorer scout(pack, trainee);
-    const std::string view = "Pond\nYou notice Blue Gem, Iron Key here.\nExits: north, northeast\n";
+    const std::string view = "Pond\nYou notice Blue Gem, Iron Key here.\nObvious exits: north, northeast\n";
     if (render(scout.command("l"), false) != view || render(scout.command(""), false) != view ||
         render(scout.command("l"), true).find("\x1b[0;36mYou notice Blue Gem, Iron Key here.\x1b[0m\n") == std::string::npos ||
-        render(scout.command("exits"), false) != "Exits: north, northeast\n" ||
-        render(Explorer(pack).command("l"), false) != "Pond\nExits: north, northeast\n" ||
+        render(scout.command("exits"), false) != "Obvious exits: north, northeast\n" ||
+        render(Explorer(pack).command("l"), false) != "Pond\nObvious exits: north, northeast\n" ||
         scout.command("n").name != "Ridge" || render(scout.command("l s"), false) != view) {
         throw std::runtime_error("show safe floor items and seed missing visible placements once, not hidden items");
     }
@@ -316,7 +316,7 @@ void stacked_items() {
     test_data::put16(world.definitions.at({Kind::item, 10}).image, 754, 480);
     const Pack pack(encode_pack(world));
     Explorer scout(pack, trainee);
-    const auto initial = "Pond\nYou notice 2 Blue Gem, Iron Key here.\nExits: north, northeast\n";
+    const auto initial = "Pond\nYou notice 2 Blue Gem, Iron Key here.\nObvious exits: north, northeast\n";
     if (render(scout.command("l"), false) != initial || scout.command("get blue").event != Event::taken ||
         scout.command("l").items != std::vector<std::string>{"Blue Gem", "Iron Key"} ||
         scout.command("drop blue").event != Event::dropped || render(scout.command("l"), false) != initial ||
@@ -389,11 +389,11 @@ nextmud::World gatehouse(std::uint32_t state = 2) {
 void closed_gate() {
     const Pack pack(encode_pack(gatehouse()));
     Explorer scout(pack, trainee);
-    if (render(scout.command("exits"), false) != "Exits: north, closed gate west, northeast\n" ||
-        render(scout.command("l w"), false) != "Vault\nExits: closed gate east\n" ||
+    if (render(scout.command("exits"), false) != "Obvious exits: north, closed gate west, northeast\n" ||
+        render(scout.command("l w"), false) != "Vault\nObvious exits: closed gate east\n" ||
         render(scout.command("w"), true) != "\x1b[1;31mThe gate is closed!\x1b[0m\n" ||
         scout.location() != start || Explorer(pack).command("look w").event != Event::blocked ||
-        render(Explorer(pack).command("exits"), false) != "Exits: north, northeast\n") {
+        render(Explorer(pack).command("exits"), false) != "Obvious exits: north, northeast\n") {
         throw std::runtime_error("characters can see through a locked gate without passing through it");
     }
 }
@@ -410,8 +410,8 @@ void gate_lock() {
     if (render(scout.command("pick west"), false) != "You successfully unlocked the gate.\n" ||
         render(scout.command("w"), true) != "\x1b[1;31mThe gate is Closed!\x1b[0m\n" ||
         render(scout.command("pick w"), false) != "Your skill fails you this time.\n" ||
-        render(scout.command("l w"), false) != "Vault\nExits: closed gate east\n" || scout.location() != start ||
-        render(smith.command("open west"), false) != "The gate is locked.\n") {
+        render(scout.command("l w"), false) != "Vault\nObvious exits: closed gate east\n" ||
+        scout.location() != start || render(smith.command("open west"), false) != "The gate is locked.\n") {
         throw std::runtime_error("picking a gate unlocks without opening or affecting another session");
     }
 }
@@ -421,8 +421,8 @@ void gate_round_trip() {
     Explorer scout(pack, trainee);
     if (scout.command("pi w").event != Event::gate_unlocked ||
         render(scout.command("op west"), false) != "The gate is now open.\n" ||
-        render(scout.command("exits"), false) != "Exits: north, open gate west, northeast\n" ||
-        render(scout.command("w"), false) != "Vault\nExits: open gate east\n" ||
+        render(scout.command("exits"), false) != "Obvious exits: north, open gate west, northeast\n" ||
+        render(scout.command("w"), false) != "Vault\nObvious exits: open gate east\n" ||
         render(scout.command("cl e"), false) != "The gate is now closed.\n" ||
         render(scout.command("e"), false) != "The gate is Closed!\n" || scout.location() != RoomId{1, 3} ||
         scout.command("look east").exits != std::vector<std::string>{"north", "closed gate west", "northeast"} ||
@@ -453,9 +453,10 @@ void startup_gate() {
     const Pack pack(encode_pack(gatehouse(0)));
     Explorer scout(pack, trainee);
     if (scout.command("op w").event != Event::gate_locked || scout.command("w").event != Event::blocked_locked_gate ||
-        render(scout.command("l w"), false) != "Vault\nExits: closed gate east\n" || scout.location() != start ||
-        scout.command("pi w").event != Event::gate_unlocked || scout.command("op w").event != Event::gate_opened ||
-        render(scout.command("w"), false) != "Vault\nExits: open gate east\n" ||
+        render(scout.command("l w"), false) != "Vault\nObvious exits: closed gate east\n" ||
+        scout.location() != start || scout.command("pi w").event != Event::gate_unlocked ||
+        scout.command("op w").event != Event::gate_opened ||
+        render(scout.command("w"), false) != "Vault\nObvious exits: open gate east\n" ||
         Explorer(pack, trainee).command("west").event != Event::blocked_locked_gate ||
         scout.command("e").name != "Pond" || scout.command("w").name != "Vault") {
         throw std::runtime_error("lock a stored-open gate at session start, not on every visit");
@@ -486,8 +487,8 @@ void vertical_gate() {
     Explorer scout(pack, trainee, nextmud::Practice::doors, [](int) { return 0; });
     if (scout.command("op u").event != Event::gate_locked || scout.command("pi u").event != Event::gate_unlocked ||
         scout.command("op u").event != Event::gate_opened ||
-        render(scout.command("exits"), false) != "Exits: north, northeast, open trap door above\n" ||
-        render(scout.command("u"), false) != "Ridge\nExits: south, open trap door below\n" ||
+        render(scout.command("exits"), false) != "Obvious exits: north, northeast, open trap door above\n" ||
+        render(scout.command("u"), false) != "Ridge\nObvious exits: south, open trap door below\n" ||
         scout.command("close d").event != Event::gate_closed ||
         render(scout.command("l down"), false).find("closed trap door above") == std::string::npos ||
         scout.command("d").event != Event::blocked_closed_gate ||
@@ -520,7 +521,7 @@ void unsupported_gates() {
         }
         const Pack pack(encode_pack(world));
         Explorer scout(pack, trainee);
-        if (render(scout.command("exits"), false) != "Exits: north, northeast\n" ||
+        if (render(scout.command("exits"), false) != "Obvious exits: north, northeast\n" ||
             scout.command("look w").event != Event::blocked || scout.command("w").event != Event::blocked ||
             scout.command("pi w").event != Event::unavailable || scout.command("op w").event != Event::unavailable ||
             scout.command("cl w").event != Event::unavailable ||
@@ -540,13 +541,17 @@ void key_door() {
     if (scout.command("use iron key w").event != Event::unavailable ||
         scout.command("g brass").event != Event::taken || scout.command("use brass w").event != Event::unavailable ||
         scout.command("open w").event != Event::locked || scout.command("pi w").event != Event::unavailable ||
+        render(scout.command("l w"), false) != "The door is closed in that direction!\n" ||
+        render(scout.command("w"), true) != "\x1b[1;31mThere is a closed door in that direction!\x1b[0m\n" ||
         scout.command("g iron").event != Event::taken || scout.command("use iron n").event != Event::unavailable ||
-        scout.command("us iron key west").event != Event::unlocked || scout.command("w").event != Event::closed_door ||
+        scout.command("us iron key west").event != Event::unlocked ||
+        render(scout.command("look west"), true) != "The door is closed in that direction!\n" ||
+        render(scout.command("w"), false) != "There is a closed door in that direction!\n" ||
         scout.command("use iron w").event != Event::unavailable ||
         render(scout.command("keys"), false) != "You have the following keys:  Brass Key, Iron Key.\n" ||
         !key_charges_are(scout, {-1, 1}) ||
         scout.command("open w").event != Event::opened || scout.command("l w").name != "Vault" ||
-        render(scout.command("w"), false) != "Vault\nExits: open door east\n" ||
+        render(scout.command("w"), false) != "Vault\nObvious exits: open door east\n" ||
         scout.command("close e").event != Event::closed || scout.command("open e").event != Event::opened ||
         scout.command("e").name != "Pond" || Explorer(pack, trainee).command("open w").event != Event::locked ||
         Explorer(pack).command("w").event != Event::blocked) {
@@ -563,7 +568,8 @@ void relock_key_door() {
         !smith.command("keys").carried.empty() || smith.command("open w").event != Event::opened ||
         smith.command("w").name != "Vault" || smith.command("cl e").event != Event::closed ||
         smith.command("loc e").event != Event::relocked || smith.command("op e").event != Event::locked ||
-        smith.command("use iron e").event != Event::unavailable || smith.command("e").event != Event::closed_door) {
+        smith.command("use iron e").event != Event::unavailable ||
+        render(smith.command("e"), false) != "There is a closed door in that direction!\n") {
         throw std::runtime_error("relocking a key door neither spends nor requires a key");
     }
 }
@@ -629,7 +635,7 @@ void restricted_keys() {
         (void)scout.command("get iron");
         const auto before = scout.command("i");
         if (scout.command("use iron w").event != Event::unavailable || scout.command("w").event != Event::blocked ||
-            render(scout.command("exits"), false) != "Exits: north, northeast\n" || scout.location() != start) {
+            render(scout.command("exits"), false) != "Obvious exits: north, northeast\n" || scout.location() != start) {
             throw std::runtime_error("unsupported keyed exits stay undisclosed and blocked");
         }
         const auto after = scout.command("i");
@@ -803,9 +809,9 @@ void practice_room() {
     const Pack pack(encode_pack(workshop()));
     Explorer scout(pack, trainee);
     if (scout.location() != RoomId{2, 2} || Explorer(pack).location() != start ||
-        render(scout.command(""), false) != "Porch\nExits: south, closed door northwest\n" ||
-        render(scout.command("exits"), false) != "Exits: south, closed door northwest\n" ||
-        render(Explorer(pack, {2, 2}).command("exits"), false) != "Exits: south\n") {
+        render(scout.command(""), false) != "Porch\nObvious exits: south, closed door northwest\n" ||
+        render(scout.command("exits"), false) != "Obvious exits: south, closed door northwest\n" ||
+        render(Explorer(pack, {2, 2}).command("exits"), false) != "Obvious exits: south\n") {
         throw std::runtime_error("only a character starts beside and sees a supported closed door");
     }
 }
@@ -815,8 +821,9 @@ void locked_door() {
     Explorer smith(pack, {"Hill Folk", "Smith"});
     if (render(smith.command("open nw"), false) != "The door is locked.\n" ||
         render(smith.command("pick northwest"), false) != "You fail to pick the lock.\n" ||
-        render(smith.command("nw"), true) != "\x1b[1;31mThe door is closed.\x1b[0m\n" ||
-        !smith.command("l nw").name.empty() || smith.location() != RoomId{2, 2} ||
+        render(smith.command("nw"), true) != "\x1b[1;31mThe door is closed!\x1b[0m\n" ||
+        render(smith.command("l nw"), true) != "The door is closed in that direction!\n" ||
+        smith.location() != RoomId{2, 2} ||
         render(smith.command("open nw"), false) != "The door is locked.\n") {
         throw std::runtime_error("a positive modifier must not let an unskilled character unlock a door");
     }
@@ -828,11 +835,13 @@ void startup_door() {
     test_data::put16(world.definitions.at({Kind::room, 1, 3}).image, 0x360 + 2 * 2, 7);
     const Pack pack(encode_pack(world));
     Explorer scout(pack, trainee);
-    if (render(scout.command("exits"), false) != "Exits: north, closed door west, northeast\n" ||
-        scout.command("op w").event != Event::locked || scout.command("l w").event != Event::closed_door ||
-        scout.command("w").event != Event::closed_door || Explorer(pack).command("w").event != Event::blocked ||
+    if (render(scout.command("exits"), false) != "Obvious exits: north, closed door west, northeast\n" ||
+        scout.command("op w").event != Event::locked ||
+        render(scout.command("l w"), true) != "The door is closed in that direction!\n" ||
+        render(scout.command("w"), false) != "The door is closed!\n" ||
+        Explorer(pack).command("w").event != Event::blocked ||
         scout.command("pi w").event != Event::unlocked || scout.command("op w").event != Event::opened ||
-        render(scout.command("w"), false) != "Vault\nExits: open door east\n" ||
+        render(scout.command("w"), false) != "Vault\nObvious exits: open door east\n" ||
         scout.command("e").name != "Pond" || Explorer(pack, trainee).command("op w").event != Event::locked ||
         scout.command("w").name != "Vault" || scout.command("cl e").event != Event::closed ||
         scout.command("loc e").event != Event::relocked || scout.command("op e").event != Event::locked) {
@@ -871,7 +880,7 @@ void unsupported_doors() {
         if (scout.location() != start || scout.command("open e").event != Event::unavailable ||
             scout.command("pick n").event != Event::unavailable || scout.location() != start ||
             scout.command("ne").name != "Grove" || scout.command("n").name != "Porch" ||
-            render(scout.command("exits"), false) != "Exits: south\n" ||
+            render(scout.command("exits"), false) != "Obvious exits: south\n" ||
             scout.command("pick nw").event != Event::unavailable || scout.command("nw").event != Event::blocked ||
             scout.command("look nw").event != Event::blocked || scout.location() != RoomId{2, 2}) {
             throw std::runtime_error("unsupported pair disclosed or traversed: " + std::to_string(field));
@@ -884,7 +893,8 @@ void picking_unlocks_only() {
     Explorer scout(pack, trainee);
     const auto before = render(scout.command("look"), false);
     if (render(scout.command("PI\tnw"), false) != "You unlock the door.\n" ||
-        render(scout.command("look"), false) != before || scout.command("nw").event != Event::closed_door ||
+        render(scout.command("look"), false) != before ||
+        render(scout.command("nw"), true) != "\x1b[1;31mThe door is Closed!\x1b[0m\n" ||
         scout.command("pick nw").event != Event::unavailable || scout.location() != RoomId{2, 2}) {
         throw std::runtime_error("picking unlocks without opening, revealing the destination or moving");
     }
@@ -897,10 +907,10 @@ void opening_a_pair() {
     (void)scout.command("brief");
     if (scout.command("pick nw").event != Event::unlocked ||
         render(scout.command("OPEN northwest"), false) != "You open the door.\n" ||
-        render(scout.command("exits"), false) != "Exits: south, open door northwest\n" ||
-        render(scout.command("l nw"), false) != "Loft\nExits: open door southeast\n" ||
+        render(scout.command("exits"), false) != "Obvious exits: south, open door northwest\n" ||
+        render(scout.command("l nw"), false) != "Loft\nObvious exits: open door southeast\n" ||
         scout.location() != RoomId{2, 2} || scout.command("northwest").name != "Loft" ||
-        render(scout.command(""), false) != "Loft\nExits: open door southeast\n" ||
+        render(scout.command(""), false) != "Loft\nObvious exits: open door southeast\n" ||
         other.command("open nw").event != Event::locked ||
         Explorer(pack, trainee).command("open nw").event != Event::locked) {
         throw std::runtime_error("opening a door updates both directions in this session only");
@@ -974,8 +984,8 @@ void discover_exit() {
     const Pack pack(encode_pack(passage()));
     Explorer scout(pack, trainee);
     Explorer other(pack, trainee);
-    const auto hidden = "Exits: north, northeast\n";
-    const auto visible = "Exits: north, secret passage East, northeast\n";
+    const auto hidden = "Obvious exits: north, northeast\n";
+    const auto visible = "Obvious exits: north, secret passage East, northeast\n";
     if (render(scout.command("exits"), false) != hidden || scout.command("e").event != Event::blocked ||
         scout.command("l e").event != Event::blocked ||
         render(scout.command("sea e"), true) != "You discover an exit to the east.\n" ||
@@ -998,16 +1008,17 @@ void passage_labels() {
     Explorer scout(pack, trainee);
     if (scout.command("sea s").event != Event::discovered ||
         render(scout.command("l"), true) != "\x1b[1;36mPond\x1b[0m\n"
-                                           "\x1b[0;32mExits: north, secret passage south, northeast\x1b[0m\n" ||
-        render(scout.command("s"), false) != "Cave\nExits: none\n" ||
+                                           "\x1b[0;32mObvious exits: north, secret passage south, northeast\x1b[0m\n" ||
+        render(scout.command("s"), false) != "Cave\nObvious exits: NONE!!!\n" ||
+        render(scout.command("exits"), true) != "\x1b[0;32mObvious exits: NONE!!!\x1b[0m\n" ||
         scout.command("sea n").event != Event::discovered ||
-        render(scout.command("exits"), false) != "Exits: Secret passage north\n") {
+        render(scout.command("exits"), false) != "Obvious exits: Secret passage north\n") {
         throw std::runtime_error("label discovered exits by passage direction, not destination title");
     }
     const Pack vertical(encode_pack(passage({9, 8}))); // Down, then up.
     Explorer climber(vertical, trainee);
     if (climber.command("sea d").event != Event::discovered ||
-        render(climber.command("exits"), false) != "Exits: north, northeast, secret passage below\n" ||
+        render(climber.command("exits"), false) != "Obvious exits: north, northeast, secret passage below\n" ||
         climber.command("d").name != "Cave") {
         throw std::runtime_error("a passage below still uses the down command");
     }
@@ -1019,11 +1030,11 @@ void passage_round_trip() {
     std::istringstream input("e\nsea e\nexits\ne\nw\nsearch west\nw\nquit\n");
     std::ostringstream output;
     run_console(scout, input, output, false);
-    if (output.str() != "Pond\nExits: north, northeast\n> You cannot go that way.\n"
-                        "> You discover an exit to the east.\n> Exits: north, secret passage East, northeast\n"
-                        "> Cave\nExits: none\n> You cannot go that way.\n"
+    if (output.str() != "Pond\nObvious exits: north, northeast\n> You cannot go that way.\n"
+                        "> You discover an exit to the east.\n> Obvious exits: north, secret passage East, northeast\n"
+                        "> Cave\nObvious exits: NONE!!!\n> You cannot go that way.\n"
                         "> You discover an exit to the west.\n> Pond\n"
-                        "Exits: north, secret passage East, northeast\n> Goodbye.\n" ||
+                        "Obvious exits: north, secret passage East, northeast\n> Goodbye.\n" ||
         scout.location() != start) {
         throw std::runtime_error("each hidden side needs its own search; discoveries survive a return trip");
     }
@@ -1058,7 +1069,7 @@ void restricted_searches() {
         Explorer scout(pack, trainee);
         if (render(scout.command("sea e"), false) != "You find nothing to the east.\n" ||
             scout.command("e").event != Event::blocked || scout.command("l e").event != Event::blocked ||
-            render(scout.command("exits"), false) != "Exits: north, northeast\n" || scout.location() != start) {
+            render(scout.command("exits"), false) != "Obvious exits: north, northeast\n" || scout.location() != start) {
             throw std::runtime_error("unsupported passages stay hidden even with guaranteed search rolls");
         }
     }
@@ -1073,7 +1084,8 @@ void plain_return() {
     Explorer scout(pack, trainee);
     if (scout.command("sea e").event != Event::discovered || scout.command("e").name != "Cave" ||
         scout.command("w").name != "Pond" || scout.command("ne").name != "Grove" ||
-        scout.command("e").event != Event::blocked || render(scout.command("exits"), false) != "Exits: southwest\n") {
+        scout.command("e").event != Event::blocked ||
+        render(scout.command("exits"), false) != "Obvious exits: southwest\n") {
         throw std::runtime_error("plain returns stay open and discoveries never cross map boundaries");
     }
 }
@@ -1090,11 +1102,11 @@ void search_practice() {
     const Pack pack(encode_pack(world));
     Explorer scout(pack, trainee, nextmud::Practice::search);
     if (Explorer(pack).location() != start || Explorer(pack, trainee).location() != RoomId{2, 2} ||
-        scout.location() != RoomId{1, 2} || render(scout.command("l"), false) != "Ridge\nExits: south\n" ||
+        scout.location() != RoomId{1, 2} || render(scout.command("l"), false) != "Ridge\nObvious exits: south\n" ||
         render(scout.command("sea u"), false) != "You discover an exit above you.\n" ||
         scout.command("up").name != "Cache" || scout.command("dow").name != "Ridge" ||
         scout.command("s").name != "Pond" ||
-        render(scout.command("l n"), false) != "Ridge\nExits: south, secret passage above\n") {
+        render(scout.command("l n"), false) != "Ridge\nObvious exits: south, secret passage above\n") {
         throw std::runtime_error("search practice selects a separate start without disclosing the direction");
     }
 }
@@ -1144,7 +1156,8 @@ void door_shortcuts() {
         render(scout.command("loc nw"), false) != refusal || scout.command("ope nw").event != Event::opened ||
         scout.command("lo nw").name != "Loft" || scout.command("loo").name != "Porch" ||
         scout.command("northw").name != "Loft" ||
-        scout.command("cl southe").event != Event::closed || scout.command("lo se").event != Event::closed_door ||
+        scout.command("cl southe").event != Event::closed ||
+        render(scout.command("lo se"), false) != "The door is closed in that direction!\n" ||
         scout.command("op se").event != Event::opened || scout.command("se").name != "Porch") {
         throw std::runtime_error("short verbs and directions must use the same shared door state");
     }
@@ -1284,11 +1297,11 @@ void door_return_trip() {
     std::istringstream input("pick nw\nopen nw\nnw\nclose se\nlook\nse\nopen se\nse\nquit\n");
     std::ostringstream output;
     run_console(scout, input, output, false);
-    if (output.str() != "Porch\nExits: south, closed door northwest\n"
+    if (output.str() != "Porch\nObvious exits: south, closed door northwest\n"
                         "> You unlock the door.\n> You open the door.\n"
-                        "> Loft\nExits: open door southeast\n> You close the door.\n"
-                        "> Loft\nExits: closed door southeast\n> The door is closed.\n"
-                        "> You open the door.\n> Porch\nExits: south, open door northwest\n> Goodbye.\n" ||
+                        "> Loft\nObvious exits: open door southeast\n> You close the door.\n"
+                        "> Loft\nObvious exits: closed door southeast\n> The door is Closed!\n"
+                        "> You open the door.\n> Porch\nObvious exits: south, open door northwest\n> Goodbye.\n" ||
         scout.location() != RoomId{2, 2}) {
         throw std::runtime_error("close from the far side without relocking, reopen and return");
     }
@@ -1311,7 +1324,7 @@ void house_look() {
     const auto view = player.command("l n");
     if (player.location() != start || view.name != "Lantern Loft" ||
         view.lines != std::vector<std::string>{"Lantern Loft", "  Old beams.  ", "Caf\x82"} ||
-        render(view, false) != "Lantern Loft\nLantern Loft\n  Old beams.  \nCafé\nExits: south\n") {
+        render(view, false) != "Lantern Loft\nLantern Loft\n  Old beams.  \nCafé\nObvious exits: south\n") {
         throw std::runtime_error("use the first house line as both title and start of the full description");
     }
 }
@@ -1320,12 +1333,12 @@ void house_views() {
     const Pack pack(encode_pack(house()));
     Explorer scout(pack, trainee);
     (void)scout.command("brief");
-    const auto short_view = "Lantern Loft\nExits: south\n";
+    const auto short_view = "Lantern Loft\nObvious exits: south\n";
     if (render(scout.command("n"), false) != short_view || render(scout.command(""), false) != short_view ||
-        render(scout.command("exits"), false) != "Exits: south\n" ||
+        render(scout.command("exits"), false) != "Obvious exits: south\n" ||
         render(scout.command("look"), true) != "\x1b[1;36mLantern Loft\x1b[0m\n"
                                                "\x1b[0;37mLantern Loft\x1b[0m\n\x1b[0;37m  Old beams.  \x1b[0m\n"
-                                               "\x1b[0;37mCafé\x1b[0m\n\x1b[0;32mExits: south\x1b[0m\n") {
+                                               "\x1b[0;37mCafé\x1b[0m\n\x1b[0;32mObvious exits: south\x1b[0m\n") {
         throw std::runtime_error("brief arrival and Enter keep the house title without the body");
     }
 }
@@ -1338,7 +1351,7 @@ void unavailable_house() {
     const auto expect_fallback = [&] {
         const Pack pack(encode_pack(world));
         Explorer player(pack, start);
-        if (render(player.command("n"), false) != "Ridge\nExits: south\n" ||
+        if (render(player.command("n"), false) != "Ridge\nObvious exits: south\n" ||
             player.command("").name != "Ridge" || player.command("s").name != "Pond") {
             throw std::runtime_error("missing or unsupported house references retain the room, not file metadata");
         }
@@ -1366,7 +1379,7 @@ void house_body() {
         throw std::runtime_error("a house at the resource limit must retain its final line");
     }
     body.push_back('b');
-    const auto fallback = "(Unnamed room)\nExits: south\n";
+    const auto fallback = "(Unnamed room)\nObvious exits: south\n";
     if (render(view(), false) != fallback) {
         throw std::runtime_error("do not use an oversized house even for its title");
     }
@@ -1380,7 +1393,8 @@ void house_body() {
     const std::string source = "Hall\x1b[31m\r\n\r\nBell\x1b[2J\rSteps\n";
     body.assign(source.begin(), source.end());
     if (render(view(), true) != "\x1b[1;36mHall\x1b[0m\n\x1b[0;37mHall\x1b[0m\n\x1b[0;37m\x1b[0m\n"
-                                "\x1b[0;37mBell\x1b[0m\n\x1b[0;37mSteps\x1b[0m\n\x1b[0;32mExits: south\x1b[0m\n") {
+                                "\x1b[0;37mBell\x1b[0m\n\x1b[0;37mSteps\x1b[0m\n"
+                                "\x1b[0;32mObvious exits: south\x1b[0m\n") {
         throw std::runtime_error("preserve blank lines and strip house controls before coloring the room");
     }
     for (const auto& invalid : {Bytes{}, Bytes{'\n', 'X'}, Bytes{'X', '\n', 0, 'Y'}}) {
@@ -1436,9 +1450,9 @@ void brief_refresh() {
     std::istringstream input("\r\n\nl\nquit\n");
     std::ostringstream output;
     run_console(player, input, output, false);
-    if (output.str() != "Pond\nRipples\nExits: north, northeast\n"
-                        "> Pond\nExits: north, northeast\n> Pond\nExits: north, northeast\n"
-                        "> Pond\nRipples\nExits: north, northeast\n> Goodbye.\n" ||
+    if (output.str() != "Pond\nRipples\nObvious exits: north, northeast\n"
+                        "> Pond\nObvious exits: north, northeast\n> Pond\nObvious exits: north, northeast\n"
+                        "> Pond\nRipples\nObvious exits: north, northeast\n> Goodbye.\n" ||
         player.location() != start) {
         throw std::runtime_error("Enter refreshes the room without description lines");
     }
@@ -1449,8 +1463,8 @@ void visible_exits() {
     Explorer player(pack, start);
     const std::vector<std::string> expected{"north", "northeast"};
     const auto exits = player.command("exits");
-    if (render(exits, false) != "Exits: north, northeast\n") {
-        throw std::runtime_error("expected comma-separated exits");
+    if (render(exits, false) != "Obvious exits: north, northeast\n") {
+        throw std::runtime_error("introduce comma-separated directions with the obvious exits heading");
     }
     if (exits.event != Event::exits || exits.exits != expected || player.command("l").exits != expected) {
         throw std::runtime_error("only ordinary and plain map exits should be listed");
@@ -1484,7 +1498,7 @@ void movement_views() {
     Explorer player(pack, start);
     Explorer other(pack, start);
     if (render(player.command(" BrIeF "), false) != "Brief mode enabled.\n" ||
-        render(player.command("n"), false) != "Ridge\nExits: south\n" ||
+        render(player.command("n"), false) != "Ridge\nObvious exits: south\n" ||
         player.command("look").lines != std::vector<std::string>{"Boulders"} ||
         player.command("s").name != "Pond" || !player.command("ne").lines.empty() ||
         other.command("north").lines != std::vector<std::string>{"Boulders"} ||
@@ -1501,7 +1515,7 @@ void directional_look() {
     const Pack pack(encode_pack(world));
     Explorer player(pack, start);
     (void)player.command("brief");
-    if (render(player.command("L\t NE"), false) != "Grove\nTrees\nExits: southwest\n" ||
+    if (render(player.command("L\t NE"), false) != "Grove\nTrees\nObvious exits: southwest\n" ||
         player.command("look north").name != "Ridge" || player.location() != start ||
         player.command("l").name != "Pond" || player.command("look n e").event != Event::unknown) {
         throw std::runtime_error("look in one direction without changing rooms or using brief mode");
@@ -1637,7 +1651,7 @@ void unsupported_requirements() {
         Explorer scout(pack, trainee);
         if (scout.location() != start || scout.command("n").event != Event::blocked ||
             scout.command("l n").event != Event::blocked || scout.command("lock n").event != Event::no_exit ||
-            render(scout.command("exits"), false) != "Exits: northeast\n" || scout.location() != start) {
+            render(scout.command("exits"), false) != "Obvious exits: northeast\n" || scout.location() != start) {
             throw std::runtime_error("invalid or unsafe requirements must stay indistinguishable from missing exits");
         }
     };
@@ -1677,12 +1691,12 @@ void restricted_view() {
     const Pack pack(encode_pack(checkpoint(13, 3)));
     Explorer scout(pack, trainee);
     Explorer observer(pack);
-    if (render(scout.command("exits"), false) != "Exits: north, northeast\n" ||
+    if (render(scout.command("exits"), false) != "Obvious exits: north, northeast\n" ||
         scout.command("look n").name != "Ridge" || scout.location() != start ||
         scout.command("lock n").event != Event::no_lock_benefit ||
         scout.command("bash n").event != Event::unavailable || scout.command("n").event != Event::restricted ||
         observer.command("look n").event != Event::blocked ||
-        render(observer.command("exits"), false) != "Exits: northeast\n") {
+        render(observer.command("exits"), false) != "Obvious exits: northeast\n") {
         throw std::runtime_error("a visible restriction prevents movement but not inspection by a character");
     }
 }
@@ -1756,7 +1770,7 @@ void room_level_look() {
     const Pack pack(encode_pack(world));
     Explorer scout(pack, trainee);
     const auto view = scout.command("l w");
-    const std::string expected = "You have progressed too far for this room.\nVault\nExits: closed gate east\n";
+    const std::string expected = "You have progressed too far for this room.\nVault\nObvious exits: closed gate east\n";
     if (view.event != Event::room || render(view, false) != expected ||
         scout.command("w").event != Event::blocked_locked_gate || scout.command("pi w").event != Event::gate_unlocked ||
         scout.command("op w").event != Event::gate_opened || scout.command("w").event != Event::over_room_limit ||
@@ -1782,7 +1796,8 @@ void arena_entry() {
         throw std::runtime_error("test half HP rounded down on entry, not within or leaving an arena");
     }
     const std::string denied = "You are not healthy enough to enter that room.\nYou are not permitted in that room!\n";
-    if (render(scout.command("l n"), false) != "Ridge\nExits: south\n" || render(scout.command("n"), false) != denied ||
+    if (render(scout.command("l n"), false) != "Ridge\nObvious exits: south\n" ||
+        render(scout.command("n"), false) != denied ||
         render(scout.command("w"), false) != denied || scout.location() != start ||
         scout.command("he").health.current != 11 || Explorer(pack, trainee).command("n").name != "Ridge") {
         throw std::runtime_error("low HP blocks arena entry through plain exits and open gates, not inspection");
@@ -2037,8 +2052,8 @@ void room_colors() {
     nextmud::Reply room{Event::room, "P\x1b[31mond", {"Mist\x1b[2J", "Caf\x82"}, {"north", "west"}};
     if (render(room, true) != "\x1b[1;36mPond\x1b[0m\n"
                               "\x1b[0;37mMist\x1b[0m\n\x1b[0;37mCafé\x1b[0m\n"
-                              "\x1b[0;32mExits: north, west\x1b[0m\n" ||
-        render(room, false) != "Pond\nMist\nCafé\nExits: north, west\n") {
+                              "\x1b[0;32mObvious exits: north, west\x1b[0m\n" ||
+        render(room, false) != "Pond\nMist\nCafé\nObvious exits: north, west\n") {
         throw std::runtime_error("apply only console colors to sanitized room fields");
     }
 }
@@ -2049,8 +2064,8 @@ void movement_colors() {
     std::istringstream input("exits\ns\ne\nquit\n");
     std::ostringstream output;
     run_console(player, input, output, true);
-    if (output.str() != "\x1b[1;36mPond\x1b[0m\n\x1b[0;32mExits: north, northeast\x1b[0m\n"
-                        "> \x1b[0;32mExits: north, northeast\x1b[0m\n"
+    if (output.str() != "\x1b[1;36mPond\x1b[0m\n\x1b[0;32mObvious exits: north, northeast\x1b[0m\n"
+                        "> \x1b[0;32mObvious exits: north, northeast\x1b[0m\n"
                         "> \x1b[1;31mYou cannot go that way.\x1b[0m\n"
                         "> \x1b[1;31mYou cannot go that way.\x1b[0m\n> Goodbye.\n") {
         throw std::runtime_error("color missing and hidden paths identically and reset before prompts");
@@ -2063,10 +2078,10 @@ void transcript() {
     std::istringstream input("search\ne\nn\r\ns\nne\nsw\nmap\nquit\nn\n");
     std::ostringstream output;
     run_console(player, input, output, false);
-    if (output.str() != "Pond\nExits: north, northeast\n> Unknown command. Type help.\n"
-                        "> You cannot go that way.\n> Ridge\nExits: south\n"
-                        "> Pond\nExits: north, northeast\n> Grove\nExits: southwest\n"
-                        "> Pond\nExits: north, northeast\n> Not available.\n> Goodbye.\n" ||
+    if (output.str() != "Pond\nObvious exits: north, northeast\n> Unknown command. Type help.\n"
+                        "> You cannot go that way.\n> Ridge\nObvious exits: south\n"
+                        "> Pond\nObvious exits: north, northeast\n> Grove\nObvious exits: southwest\n"
+                        "> Pond\nObvious exits: north, northeast\n> Not available.\n> Goodbye.\n" ||
         player.location() != start || input.peek() != 'n') {
         throw std::runtime_error("unexpected local exploration transcript");
     }
@@ -2082,8 +2097,8 @@ void bounded_input() {
     std::istringstream input(invalid + "\n" + std::string(255, ' ') + "n\r\nquit\n");
     std::ostringstream output;
     run_console(player, input, output, false);
-    if (output.str() != "Pond\nExits: north, northeast\n> Command too long.\n"
-                        "> Ridge\nExits: south\n> Goodbye.\n") {
+    if (output.str() != "Pond\nObvious exits: north, northeast\n> Command too long.\n"
+                        "> Ridge\nObvious exits: south\n> Goodbye.\n") {
         throw std::runtime_error("reject the entire oversized line; resume at the next command");
     }
 }
