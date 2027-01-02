@@ -1,5 +1,6 @@
 #include "console.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <iconv.h>
 #include <istream>
@@ -96,6 +97,73 @@ std::string display(std::string_view input, bool color) {
     return utf8(std::move(out));
 }
 
+struct LoadStyle {
+    std::string_view name;
+    std::string_view color;
+};
+
+LoadStyle load_style(std::int64_t percent) {
+    if (percent >= 67) {
+        return {"Heavy", "\x1b[0;31m"};
+    }
+    if (percent >= 34) {
+        return {"Medium", "\x1b[0;33m"};
+    }
+    if (percent >= 17) {
+        return {"Light", "\x1b[0;32m"};
+    }
+    return {"None", "\x1b[0;37m"};
+}
+
+std::string carried_list(const Reply& reply, bool keys) {
+    // Transfers reject conflicting names. Count copies, never charges, in pickup order.
+    struct Group { std::string_view name; int count; };
+    std::vector<Group> groups;
+    for (const auto& item : reply.carried) {
+        if (item.key != keys) {
+            continue;
+        }
+        const auto found = std::ranges::find(groups, item.name, &Group::name);
+        if (found == groups.end()) {
+            groups.push_back({item.name, 1});
+        } else {
+            ++found->count;
+        }
+    }
+    if (groups.empty()) {
+        return keys ? "You have no keys." : "You are carrying Nothing!";
+    }
+    std::string result = keys ? "You have the following keys:  " : "You are carrying ";
+    for (std::size_t i = 0; i < groups.size(); ++i) {
+        const auto& group = groups[i];
+        if (i) {
+            result += ", ";
+        }
+        if (group.count > 1) {
+            result += std::to_string(group.count) + " ";
+        }
+        result += group.name;
+        if (keys && group.count > 1) {
+            result += 's';
+        }
+    }
+    if (keys) {
+        result += '.';
+    }
+    // Names are bounded printable ASCII. Keep the last terminal column free.
+    constexpr std::size_t width = 79;
+    std::size_t start = 0;
+    while (result.size() - start > width) {
+        const auto space = result.rfind(' ', start + width);
+        if (space == std::string::npos || space < start) {
+            break;
+        }
+        result[space] = '\n';
+        start = space + 1;
+    }
+    return result;
+}
+
 } // namespace
 
 std::string render(const Reply& reply, bool color) {
@@ -121,14 +189,14 @@ std::string render(const Reply& reply, bool color) {
             line("\x1b[0;37m", display(description, false));
         }
         if (!reply.items.empty()) {
-            std::string items = "Items: ";
+            std::string items = "You notice ";
             for (std::size_t i = 0; i < reply.items.size(); ++i) {
                 if (i) {
                     items += ", ";
                 }
                 items += reply.items[i];
             }
-            line("\x1b[0;36m", display(items, false));
+            line("\x1b[0;36m", display(items + " here.", false));
         }
         [[fallthrough]];
     case Event::exits: {
@@ -140,14 +208,36 @@ std::string render(const Reply& reply, bool color) {
         line("\x1b[0;32m", exits);
         return out;
     }
+    case Event::keys:
+    case Event::inventory: {
+        if (reply.event == Event::inventory) {
+            line("\x1b[0;37m", display(carried_list(reply, false), false));
+        }
+        line("\x1b[0;37m", display(carried_list(reply, true), false));
+        if (reply.event == Event::keys) {
+            return out;
+        }
+        // Character capacity is 1..65535. Never round up across a load boundary.
+        const auto percent = reply.capacity > 0 ? 100LL * reply.weight / reply.capacity : 0;
+        const auto level = load_style(percent);
+        const auto value = color ? "\x1b[0;36m" : "";
+        line("\x1b[0;32m", std::string("Wealth: ") + value + "0 copper farthings");
+        std::string load = std::string("Encumbrance: ") + value + std::to_string(reply.weight) + "/" +
+                           std::to_string(reply.capacity) + " - ";
+        if (color) {
+            load += level.color;
+        }
+        load += level.name;
+        line("\x1b[0;32m", load + " [" + std::to_string(percent) + "%]");
+        return out;
+    }
     case Event::stats:
-    case Event::inventory:
         for (const auto& entry : reply.lines) {
             out += display(entry, false);
         }
         return out;
-    case Event::taken: return display("You take " + reply.name + ".", false);
-    case Event::dropped: return display("You drop " + reply.name + ".", false);
+    case Event::taken: return display("You took " + reply.name + ".", false);
+    case Event::dropped: return display("You dropped " + reply.name + ".", false);
     case Event::full: return "You cannot carry that much.\n";
     case Event::floor_full: return "There is no room here.\n";
     case Event::brief: return "Brief mode enabled.\n";

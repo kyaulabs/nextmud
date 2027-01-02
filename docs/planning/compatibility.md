@@ -275,6 +275,10 @@ records hold the name at 173, weight at 754, type at 756, 20 ability IDs at
 slots. The transfer routines distinguish 100 ordinary slots from 50 key slots.
 A charge count of `-2` requests the definition default and `-1` skips deduction.
 
+The NT module multiplies carried weight (including coins) by 100 before
+integer division by capacity. The inventory display changes both the load
+label and its foreground at 17%, 34% and 67%: gray, green, yellow, then red.
+
 **Inventory policy.** Each character session starts empty. Initialize a room
 once, retaining its floor slots. Add nonlimited placements only if absent
 from both floor and hidden slots and either portable or marked with ability
@@ -286,8 +290,11 @@ owner. Across the stock rooms this exposes 468 slots, 58 of them portable.
 
 Starting Strength comes from race offset 36. Base capacity is 48 times
 Strength plus 36 per point above 100. Apply ability 96 as a percentage
-adjustment and clamp to 1–65,535. Include keys in carried weight. This is a
-level-one limit, not a simulation of equipment or encumbrance penalties.
+adjustment and clamp to 1–65,535. Include keys in carried weight. Recompute
+encumbrance from the current load on each inventory request. Wealth is zero;
+the console does not simulate coins, equipment or encumbrance penalties.
+Group copies in pickup order and wrap item and key lists at word breaks
+within 79 columns. Track charges separately for each copy without displaying them.
 
 **Key doors.** The NT key-use path matches an item ID against type 2's first
 parameter and changes the second from 2 to 1. NextMUD requires a reciprocal

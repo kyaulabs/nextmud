@@ -94,6 +94,14 @@ void character_stats() {
     }
 }
 
+bool key_charges_are(Explorer& scout, const std::vector<int>& expected) {
+    std::vector<int> charges;
+    for (const auto& key : scout.command("keys").carried) {
+        charges.push_back(key.charges);
+    }
+    return charges == expected;
+}
+
 void empty_inventory() {
     auto world = school();
     auto& race = world.definitions.at({Kind::race, 7}).image;
@@ -102,13 +110,15 @@ void empty_inventory() {
     const Pack pack(encode_pack(world));
     Explorer scout(pack, trainee);
     for (auto word : {"i", "INVE", "inven", "inventory"}) {
-        if (render(scout.command(word), false) != "Inventory: empty\nKeys: none\nWeight: 0/1152\n" ||
+        if (render(scout.command(word), false) != "You are carrying Nothing!\nYou have no keys.\n"
+                                                  "Wealth: 0 copper farthings\nEncumbrance: 0/1152 - None [0%]\n" ||
             Explorer(pack).command(word).event != Event::unknown) {
             throw std::runtime_error("a new character has empty inventory and race-adjusted carrying capacity");
         }
     }
     for (auto word : {"ke", "key", "keys"}) {
-        if (render(scout.command(word), false) != "Keys: none\n" || Explorer(pack).command(word).event != Event::unknown) {
+        if (render(scout.command(word), false) != "You have no keys.\n" ||
+            Explorer(pack).command(word).event != Event::unknown) {
             throw std::runtime_error("list only carried keys for characters");
         }
     }
@@ -159,9 +169,9 @@ void room_items() {
     test_data::put32(pond, 0x470, 15);
     const Pack pack(encode_pack(world));
     Explorer scout(pack, trainee);
-    const std::string view = "Pond\nItems: Blue Gem, Iron Key\nExits: north, northeast\n";
+    const std::string view = "Pond\nYou notice Blue Gem, Iron Key here.\nExits: north, northeast\n";
     if (render(scout.command("l"), false) != view || render(scout.command(""), false) != view ||
-        render(scout.command("l"), true).find("\x1b[0;36mItems: Blue Gem, Iron Key\x1b[0m\n") == std::string::npos ||
+        render(scout.command("l"), true).find("\x1b[0;36mYou notice Blue Gem, Iron Key here.\x1b[0m\n") == std::string::npos ||
         render(scout.command("exits"), false) != "Exits: north, northeast\n" ||
         render(Explorer(pack).command("l"), false) != "Pond\nExits: north, northeast\n" ||
         scout.command("n").name != "Ridge" || render(scout.command("l s"), false) != view) {
@@ -173,16 +183,72 @@ void pickup() {
     const Pack pack(encode_pack(store()));
     Explorer scout(pack, trainee);
     Explorer other(pack, trainee);
-    if (render(scout.command("G Blue Gem"), false) != "You take Blue Gem.\n" ||
-        render(scout.command("i"), false) != "Inventory: Blue Gem\nKeys: none\nWeight: 10/960\n" ||
-        render(scout.command("ge ir"), false) != "You take Iron Key.\n" ||
-        render(scout.command("keys"), false) != "Keys: Iron Key (2 charges)\n" ||
+    if (render(scout.command("G Blue Gem"), false) != "You took Blue Gem.\n" ||
+        render(scout.command("i"), false) != "You are carrying Blue Gem\nYou have no keys.\n"
+                                             "Wealth: 0 copper farthings\nEncumbrance: 10/960 - None [1%]\n" ||
+        render(scout.command("ge ir"), false) != "You took Iron Key.\n" ||
+        render(scout.command("keys"), false) != "You have the following keys:  Iron Key.\n" ||
+        !key_charges_are(scout, {2}) ||
         scout.command("get iron key").event != Event::unavailable || !scout.command("l").items.empty() ||
         scout.command("n").name != "Ridge" || !scout.command("s").items.empty() ||
-        render(scout.command("i"), false) != "Inventory: Blue Gem\nKeys: Iron Key (2 charges)\nWeight: 20/960\n" ||
+        render(scout.command("i"), false) != "You are carrying Blue Gem\nYou have the following keys:  Iron Key.\n"
+                                             "Wealth: 0 copper farthings\nEncumbrance: 20/960 - None [2%]\n" ||
         other.command("l").items.size() != 2 || Explorer(pack, trainee).command("l").items.size() != 2 ||
         Explorer(pack).command("get blue gem").event != Event::unknown || scout.command("get").event != Event::unknown) {
         throw std::runtime_error("pick up a floor item and a placed key once in this session, retaining charges");
+    }
+}
+
+void encumbrance() {
+    struct Boundary { std::uint16_t weight; std::string_view level; std::string_view color; };
+    // The last weight below each cutoff and the first one at or above it.
+    constexpr Boundary cases[]{
+        {163, "None [16%]", "37"}, {164, "Light [17%]", "32"}, {326, "Light [33%]", "32"},
+        {327, "Medium [34%]", "33"}, {643, "Medium [66%]", "33"}, {644, "Heavy [67%]", "31"},
+    };
+    for (const auto& [weight, level, color] : cases) {
+        auto world = store();
+        test_data::put16(world.definitions.at({Kind::item, 10}).image, 754, weight);
+        const Pack pack(encode_pack(world));
+        Explorer scout(pack, trainee);
+        const auto empty = render(scout.command("i"), false);
+        const auto expected = "Encumbrance: " + std::to_string(weight) + "/960 - " + std::string(level) + "\n";
+        const auto styled = "\x1b[0;" + std::string(color) + "m" + std::string(level) + "\x1b[0m\n";
+        if (scout.command("g blue").event != Event::taken || !render(scout.command("i"), false).ends_with(expected) ||
+            !render(scout.command("i"), true).ends_with(styled) ||
+            scout.command("dro blue").event != Event::dropped || render(scout.command("i"), false) != empty) {
+            throw std::runtime_error("recompute encumbrance after pickup and drop at weight " + std::to_string(weight));
+        }
+    }
+}
+
+void long_inventory() {
+    nextmud::Reply reply{Event::inventory};
+    reply.capacity = 960;
+    reply.carried = {{"Blue Gem", 1, false}, {"Painted silver lantern", -1, false},
+                     {"Polished copper compass", -1, false}, {"Small pocket mirror", -1, false},
+                     {"Iron Key", 1, true}, {"Ivory key to the observatory", -1, true},
+                     {"West tower entrance key", 2, true}};
+    if (!render(reply, false).starts_with("You are carrying Blue Gem, Painted silver lantern, Polished copper compass,\n"
+                                          "Small pocket mirror\n"
+                                          "You have the following keys:  Iron Key, Ivory key to the observatory, West\n"
+                                          "tower entrance key.\n")) {
+        throw std::runtime_error("wrap long inventory and key lists at word breaks without showing charge counts");
+    }
+}
+
+void inventory_colors() {
+    const Pack pack(encode_pack(store()));
+    Explorer scout(pack, trainee);
+    (void)scout.command("g blue");
+    (void)scout.command("g iron");
+    const std::string keys = "\x1b[0;37mYou have the following keys:  Iron Key.\x1b[0m\n";
+    const auto expected = "\x1b[0;37mYou are carrying Blue Gem\x1b[0m\n" + keys +
+                          "\x1b[0;32mWealth: \x1b[0;36m0 copper farthings\x1b[0m\n"
+                          "\x1b[0;32mEncumbrance: \x1b[0;36m20/960 - \x1b[0;37mNone [2%]\x1b[0m\n";
+    if (render(scout.command("inventory"), true) != expected || render(scout.command("keys"), true) != keys ||
+        render(Explorer(pack, trainee).command("ke"), true) != "\x1b[0;37mYou have no keys.\x1b[0m\n") {
+        throw std::runtime_error("separate inventory label, value and load colors and reset before the prompt");
     }
 }
 
@@ -196,14 +262,16 @@ void drop_across_maps() {
     Explorer scout(pack, trainee);
     if (scout.command("get iron key").event != Event::taken || scout.command("ne").name != "Grove" ||
         scout.command("dr iron").event != Event::unknown || scout.command("drop").event != Event::unknown ||
-        render(scout.command("DRO iron"), false) != "You drop Iron Key.\n" ||
+        render(scout.command("DRO iron"), false) != "You dropped Iron Key.\n" ||
         scout.command("drop iron").event != Event::unavailable ||
-        render(scout.command("i"), false) != "Inventory: empty\nKeys: none\nWeight: 0/960\n" ||
+        render(scout.command("i"), false) != "You are carrying Nothing!\nYou have no keys.\n"
+                                             "Wealth: 0 copper farthings\nEncumbrance: 0/960 - None [0%]\n" ||
         scout.command("sw").items != std::vector<std::string>{"Blue Gem"} ||
         scout.command("ne").items != std::vector<std::string>{"Iron Key"} ||
         scout.command("get iron").event != Event::taken ||
-        render(scout.command("ke"), false) != "Keys: Iron Key (1 charge)\n" ||
-        render(scout.command("drop iron key"), false) != "You drop Iron Key.\n" ||
+        render(scout.command("ke"), false) != "You have the following keys:  Iron Key.\n" ||
+        !key_charges_are(scout, {1}) ||
+        render(scout.command("drop iron key"), false) != "You dropped Iron Key.\n" ||
         !Explorer(pack, trainee).command("ne").items.empty()) {
         throw std::runtime_error("drop into the current map only and preserve remaining charges through pickup");
     }
@@ -216,14 +284,15 @@ void stacked_items() {
     test_data::put16(world.definitions.at({Kind::item, 10}).image, 754, 480);
     const Pack pack(encode_pack(world));
     Explorer scout(pack, trainee);
-    const auto initial = "Pond\nItems: 2 Blue Gem, Iron Key\nExits: north, northeast\n";
+    const auto initial = "Pond\nYou notice 2 Blue Gem, Iron Key here.\nExits: north, northeast\n";
     if (render(scout.command("l"), false) != initial || scout.command("get blue").event != Event::taken ||
         scout.command("l").items != std::vector<std::string>{"Blue Gem", "Iron Key"} ||
         scout.command("drop blue").event != Event::dropped || render(scout.command("l"), false) != initial ||
         scout.command("get blue").event != Event::taken || scout.command("get blue").event != Event::taken ||
         scout.command("get blue").event != Event::unavailable || scout.command("get iron").event != Event::full ||
         scout.command("l").items != std::vector<std::string>{"Iron Key"} ||
-        render(scout.command("i"), false) != "Inventory: Blue Gem, Blue Gem\nKeys: none\nWeight: 960/960\n") {
+        render(scout.command("i"), false) != "You are carrying 2 Blue Gem\nYou have no keys.\n"
+                                             "Wealth: 0 copper farthings\nEncumbrance: 960/960 - Heavy [100%]\n") {
         throw std::runtime_error("move one copy at a time, preserve a stack and reject excess weight atomically");
     }
 }
@@ -251,7 +320,8 @@ void transfer_conflicts() {
     if (scout.command("g blue gem").event != Event::taken || scout.command("n").name != "Ridge" ||
         scout.command("g blue gem").event != Event::unavailable || scout.command("drop blue").event != Event::unavailable ||
         scout.command("l").items != std::vector<std::string>{"BLUE GEM"} ||
-        render(scout.command("i"), false) != "Inventory: Blue Gem\nKeys: none\nWeight: 10/960\n") {
+        render(scout.command("i"), false) != "You are carrying Blue Gem\nYou have no keys.\n"
+                                             "Wealth: 0 copper farthings\nEncumbrance: 10/960 - None [1%]\n") {
         throw std::runtime_error("avoid trapping different item IDs behind indistinguishable names on transfer");
     }
 }
@@ -284,7 +354,8 @@ void key_door() {
         scout.command("g iron").event != Event::taken || scout.command("use iron n").event != Event::unavailable ||
         scout.command("us iron key west").event != Event::unlocked || scout.command("w").event != Event::closed_door ||
         scout.command("use iron w").event != Event::unavailable ||
-        render(scout.command("keys"), false) != "Keys: Brass Key, Iron Key (1 charge)\n" ||
+        render(scout.command("keys"), false) != "You have the following keys:  Brass Key, Iron Key.\n" ||
+        !key_charges_are(scout, {-1, 1}) ||
         scout.command("open w").event != Event::opened || scout.command("l w").name != "Vault" ||
         render(scout.command("w"), false) != "Vault\nExits: open door east\n" ||
         scout.command("close e").event != Event::closed || scout.command("open e").event != Event::opened ||
@@ -309,9 +380,11 @@ void key_charges() {
             throw std::runtime_error("only use a charged or reusable key on a valid direction");
         }
         const auto contents = render(scout.command("i"), false);
-        if ((remaining == 1 && contents != "Inventory: empty\nKeys: none\nWeight: 0/960\n") ||
-            (remaining == 0 && contents != "Inventory: empty\nKeys: Iron Key (0 charges)\nWeight: 10/960\n") ||
-            (remaining == -1 && contents != "Inventory: empty\nKeys: Iron Key\nWeight: 10/960\n")) {
+        if ((remaining == 1 && contents != "You are carrying Nothing!\nYou have no keys.\n"
+                                           "Wealth: 0 copper farthings\nEncumbrance: 0/960 - None [0%]\n") ||
+            (remaining != 1 && (!key_charges_are(scout, {remaining}) ||
+                contents != "You are carrying Nothing!\nYou have the following keys:  Iron Key.\n"
+                            "Wealth: 0 copper farthings\nEncumbrance: 10/960 - None [1%]\n"))) {
             throw std::runtime_error("the last charge consumes the key and frees its weight");
         }
     }
@@ -327,7 +400,8 @@ void duplicate_keys() {
     Explorer scout(pack, trainee);
     if (scout.command("get iron").event != Event::taken || scout.command("get iron").event != Event::taken ||
         scout.command("use iron w").event != Event::unlocked ||
-        render(scout.command("keys"), false) != "Keys: Iron Key (0 charges), Iron Key (1 charge)\n") {
+        render(scout.command("keys"), false) != "You have the following keys:  2 Iron Keys.\n" ||
+        !key_charges_are(scout, {0, 1})) {
         throw std::runtime_error("a spent key must not mask a usable copy with the same ID");
     }
 }
@@ -350,11 +424,14 @@ void restricted_keys() {
         const Pack pack(encode_pack(world));
         Explorer scout(pack, trainee);
         (void)scout.command("get iron");
-        const auto before = render(scout.command("i"), false);
+        const auto before = scout.command("i");
         if (scout.command("use iron w").event != Event::unavailable || scout.command("w").event != Event::blocked ||
-            render(scout.command("exits"), false) != "Exits: north, northeast\n" ||
-            render(scout.command("i"), false) != before || scout.location() != start) {
-            throw std::runtime_error("unsupported keyed exits stay undisclosed and never consume charges");
+            render(scout.command("exits"), false) != "Exits: north, northeast\n" || scout.location() != start) {
+            throw std::runtime_error("unsupported keyed exits stay undisclosed and blocked");
+        }
+        const auto after = scout.command("i");
+        if (render(after, false) != render(before, false) || after.carried.size() != 1 || after.carried[0].charges != 2) {
+            throw std::runtime_error("unsupported keyed exits never consume charges");
         }
     }
 }
@@ -1199,6 +1276,9 @@ int main() {
         empty_inventory();
         room_items();
         pickup();
+        long_inventory();
+        inventory_colors();
+        encumbrance();
         drop_across_maps();
         stacked_items();
         transfer_conflicts();
