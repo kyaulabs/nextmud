@@ -99,9 +99,11 @@ constexpr std::uint16_t race_type = 14;
 constexpr std::uint16_t level_type = 15;
 
 bool simple_door(archive::Bytes image, const Exit& exit) {
-    const bool ordinary = (exit.type == 7 || exit.type == gate_type) && (exit.first == 0 || exit.first == 2);
-    const bool keyed = exit.type == 2 && exit.first && exit.second == 2;
-    return exit.target.room && (ordinary || keyed) && !exit.trailing_parameters() && !has_spell(image);
+    // NT queues the same reset count for 0 and 1 on ordinary doors and gates only.
+    const bool ordinary = (exit.type == 7 || exit.type == gate_type) && (exit.first == 0 || exit.first == 2) &&
+                          exit.third <= 1 && !exit.fourth;
+    const bool keyed = exit.type == 2 && exit.first && exit.second == 2 && !exit.trailing_parameters();
+    return exit.target.room && (ordinary || keyed) && !has_spell(image);
 }
 
 constexpr std::size_t opposite[]{1, 0, 3, 2, 7, 6, 5, 4, 9, 8};
@@ -210,7 +212,7 @@ bool searchable(const Pack& pack, archive::Bytes image, std::size_t slot, const 
 }
 
 // Validate both sides before showing a door. The signed modifiers may differ.
-std::optional<DoorKey> paired_door(const Pack& pack, archive::Bytes image, std::size_t slot, const Exit& exit) {
+std::optional<Exit> door_return(const Pack& pack, archive::Bytes image, std::size_t slot, const Exit& exit) {
     const auto here = room_id(image);
     if (!simple_door(image, exit) || exit.target == here) {
         return std::nullopt;
@@ -224,6 +226,14 @@ std::optional<DoorKey> paired_door(const Pack& pack, archive::Bytes image, std::
     if (exit.type == 2 && !Inventory::simple_key(pack, exit.first)) {
         return std::nullopt;
     }
+    return back;
+}
+
+std::optional<DoorKey> paired_door(const Pack& pack, archive::Bytes image, std::size_t slot, const Exit& exit) {
+    if (!door_return(pack, image, slot, exit)) {
+        return std::nullopt;
+    }
+    const auto here = room_id(image);
     return here < exit.target ? DoorKey{here, slot} : DoorKey{exit.target, opposite[slot]};
 }
 
@@ -268,6 +278,7 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
                              practice == Practice::race_exit ? race_type :
                              practice == Practice::level_exit ? level_type : 0;
     std::optional<RoomId> first;
+    std::optional<RoomId> counted_bonus;
     std::optional<RoomId> fallback;
     for (std::size_t i = 0; i < count; ++i) {
         const auto id = pack.room_id(i);
@@ -292,6 +303,7 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
             continue;
         }
         bool candidate = !practice;
+        bool counted = false;
         for (std::size_t slot = 0; !candidate && slot < std::size(directions); ++slot) {
             const auto exit = room_exit(room.image, slot);
             if (requirement) {
@@ -303,15 +315,30 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
                 candidate = searchable(pack, room.image, slot, exit);
             } else {
                 const auto type = practice == Practice::gate ? gate_type : 7;
-                candidate = exit.type == type && exit.second > 0 && paired_door(pack, room.image, slot, exit);
+                if (exit.type != type || exit.second <= 0) {
+                    continue;
+                }
+                if (const auto back = door_return(pack, room.image, slot, exit)) {
+                    // Keep existing practice starts ahead of pairs with an explicit reset count.
+                    candidate = !exit.third && !back->third;
+                    counted = !candidate && !counted_bonus;
+                }
             }
         }
-        if ((candidate || (practice == Practice::doors && !fallback)) && round_trip(pack, room.image, id, practice)) {
+        if ((candidate || counted || (practice == Practice::doors && !fallback)) &&
+            round_trip(pack, room.image, id, practice)) {
             if (candidate) {
                 return id;
             }
-            fallback = id;
+            if (counted) {
+                counted_bonus = id;
+            } else {
+                fallback = id;
+            }
         }
+    }
+    if (counted_bonus) {
+        return *counted_bonus;
     }
     if (requirement) {
         throw std::runtime_error("no suitable restriction practice room in pack");
