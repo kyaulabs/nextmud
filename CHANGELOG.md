@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.16.1) [0.16.1](https://github.com/kyaulabs/nextmud/compare/v0.16.0...v0.16.1) - (2027-01-02)
+
+### 🐛 Bug Fixes
+
+- [Console] Show health only on request after bash damage ([3e7ab51](https://github.com/kyaulabs/nextmud/commit/3e7ab5129a9389b6f6a9a15ae15106dd368fa36b16c117ea25ae379a35766fcc))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.16.0) [0.16.0](https://github.com/kyaulabs/nextmud/compare/v0.15.0...v0.16.0) - (2027-01-02)
 
 ### 🚀 Features
