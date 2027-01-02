@@ -134,25 +134,15 @@ int Inventory::weight() const {
 }
 
 Reply Inventory::list(bool keys_only, int capacity) const {
-    std::string items;
-    std::string keys;
+    Reply reply{keys_only ? Event::keys : Event::inventory};
     for (const auto& item : carried_) {
-        auto& line = item.key ? keys : items;
-        if (!line.empty()) {
-            line += ", ";
-        }
-        line += item.name;
-        if (item.charges >= 0) {
-            line += " (" + std::to_string(item.charges) + (item.charges == 1 ? " charge)" : " charges)");
+        if (!keys_only || item.key) {
+            reply.carried.push_back({item.name, item.charges, item.key});
         }
     }
-    Reply reply{Event::inventory};
     if (!keys_only) {
-        reply.lines.push_back(items.empty() ? "Inventory: empty" : "Inventory: " + items);
-    }
-    reply.lines.push_back(keys.empty() ? "Keys: none" : "Keys: " + keys);
-    if (!keys_only) {
-        reply.lines.push_back("Weight: " + std::to_string(weight()) + "/" + std::to_string(capacity));
+        reply.weight = weight();
+        reply.capacity = capacity;
     }
     return reply;
 }
