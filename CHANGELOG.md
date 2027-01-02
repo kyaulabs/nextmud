@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.18.0) [0.18.0](https://github.com/kyaulabs/nextmud/compare/v0.17.0...v0.18.0) - (2027-01-02)
+
+### 🚀 Features
+
+- [Console] Check class, race and level restrictions on movement ([68d2fa9](https://github.com/kyaulabs/nextmud/commit/68d2fa9ded11aaaf46778529a91dd2293b75d7f92583415324995c5f57630b32))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.17.0) [0.17.0](https://github.com/kyaulabs/nextmud/compare/v0.16.1...v0.17.0) - (2027-01-02)
 
 ### 🚀 Features
