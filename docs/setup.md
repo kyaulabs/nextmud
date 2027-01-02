@@ -289,10 +289,24 @@ repeats on the first line of the description. For a south exit with a north
 return, type `s`, `l n`, then `n`. If a house file is missing, the console
 keeps the room name or shows `(Unnamed room)`. It never reads external files.
 
+A character can see and inspect some exits that require a particular class,
+race or level. Movement checks the character you chose. To start beside
+one of these exits, add `--practice-class`, `--practice-race` or
+`--practice-level`:
+
+```sh
+./build/nextmud --pack ./content/world.pack --console --character "$race" "$class" --practice-class
+```
+
+For a north exit, try `l n`, then `n`. If admitted, use `s` to return.
+For a downward exit, try `l d`, then `d` and return with `u`. A denial
+leaves you in the starting room. Practice never changes your race, class
+or level.
+
 Use only one practice option at a time. Each requires a character and a
-suitable room. Only [simple paired doors, gates and passages](planning/compatibility.md#local-exploration)
-are supported. Other restricted routes stay hidden. Bare `search` (items),
-combat, timed resets, traps, equipment and character saves are not enabled.
+suitable room. [Unsupported routes](planning/compatibility.md#local-exploration)
+stay hidden. Bare `search` (items), combat, timed resets, traps, equipment
+and character saves are not enabled.
 
 On a color terminal, room titles use bright cyan, descriptions light gray,
 items cyan, exits green and blocked movement bright red. The terminal palette determines

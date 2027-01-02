@@ -17,6 +17,8 @@ Character::Character(const Pack& pack, CharacterChoice choice) {
     const auto role = pack.character_definition(Kind::clas, choice.profession);
     race = name(lineage);
     profession = name(role);
+    race_id = archive::u16(lineage.image, 0);
+    class_id = archive::u16(role.image, 0);
     intellect = archive::u16(lineage.image, 32);
     willpower = archive::u16(lineage.image, 34);
     agility = archive::u16(lineage.image, 40);

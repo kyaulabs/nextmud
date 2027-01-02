@@ -20,6 +20,8 @@ struct Character {
 
     std::string race;
     std::string profession;
+    std::uint16_t race_id;
+    std::uint16_t class_id;
     static constexpr int level = 1;
     int intellect;
     int willpower;
