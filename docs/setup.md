@@ -220,20 +220,32 @@ that gives a picking bonus. If none qualifies, the default start applies.
   leaves it in your current room. Use its full name or an unambiguous prefix.
   Fixed objects, hidden items and globally limited items cannot be taken.
   Your inventory and changes to room contents last only until you quit.
-* `open <direction>` (`op`) reports a lock or opens an unlocked door. Use
-  `picklock <direction>` (`pi`, `pic`, `pick`, etc.) for ordinary locks.
-  A zero skill cannot succeed.
+* `open <direction>` (`op`) reports a lock or opens an unlocked door or gate.
+  Use `picklock <direction>` (`pi`, `pic`, `pick`, etc.) for ordinary locks
+  and gates. A zero skill cannot succeed. Picking unlocks without opening.
 * `use <key> <direction>` (`us`) requires a matching key in your inventory.
   For example, `use iron key w` unlocks a supported west door but leaves it
   closed. Follow with `open w`, then `w`. A finite key loses one charge on
   success and disappears after its last charge. The stock pack has no loose
   keys to pick up; the console never supplies one for practice.
-* Walk through an open door as usual. `close <direction>` (`cl`) closes it
-  without relocking it. Both sides share state until you quit. Use `look` to refresh.
+* You can look through a closed gate, but not a closed door. Open either
+  before walking through it. `close <direction>` (`cl`) closes it without
+  relocking it. Both sides share state until you quit. Use `look` to refresh.
 * `search <direction>` (`sea`) uses Perception to find a hidden exit. `se`
   still means southeast. A failed search reveals nothing. You can try again.
 
-To practice searching instead of picking locks, add `--practice-search`:
+To start beside a locked gate with a picking bonus and a separate return
+route, add `--practice-gate`. This changes your starting room, not your skill.
+
+```sh
+./build/nextmud --pack ./content/world.pack --console --character "$race" "$class" --practice-gate
+```
+
+For a north gate, try `l n`, then `n` to check that the gate blocks movement.
+With Picklocks, retry `pi n` until it unlocks. Type `op n`, `n`, `cl s`, `l s`,
+`op s`, then `s` to return. Vertical gates appear as trap doors above or below.
+
+To practice searching instead, use `--practice-search`:
 
 ```sh
 ./build/nextmud --pack ./content/world.pack --console --character "$race" "$class" --practice-search
@@ -247,9 +259,10 @@ as a secret passage. Use the usual direction to enter it: `s` for south,
 through it. If the return is hidden, search in the opposite direction.
 Discoveries last until you quit.
 
-Only [simple paired doors and passages](planning/compatibility.md#local-exploration)
+Use only one practice option at a time. Both require a character and a
+suitable room. Only [simple paired doors, gates and passages](planning/compatibility.md#local-exploration)
 are supported. Other restricted routes stay hidden. Bare `search` (items),
-gates, traps, equipment and character saves are not enabled.
+bashing, relocking, traps, equipment and character saves are not enabled.
 
 On a color terminal, room titles use bright cyan, descriptions light gray,
 items cyan, exits green and blocked movement bright red. The terminal palette determines

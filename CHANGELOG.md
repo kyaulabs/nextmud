@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines
 and [Semantic Versioning](https://semver.org/spec/v2.0.0.html) for versioning conventions.
 
+## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.14.0) [0.14.0](https://github.com/kyaulabs/nextmud/compare/v0.13.1...v0.14.0) - (2027-01-02)
+
+### 🚀 Features
+
+- [Console] Inspect and operate paired gates ([3253db8](https://github.com/kyaulabs/nextmud/commit/3253db8d56a1c9e570e16aec49b32f66343443449d9036d8ea154fe0da4ba266))
+
 ## [💾](https://github.com/kyaulabs/nextmud/releases/tag/v0.13.1) [0.13.1](https://github.com/kyaulabs/nextmud/compare/v0.13.0...v0.13.1) - (2027-01-02)
 
 ### 🐛 Bug Fixes

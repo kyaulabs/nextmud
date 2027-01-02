@@ -63,10 +63,13 @@ bool has_spell(archive::Bytes image) {
     return archive::u16(image, 0x5fa) || archive::u32(image, 0x600);
 }
 
-bool simple_lock(archive::Bytes image, const Exit& exit) {
+constexpr std::uint16_t gate_type = 11;
+
+bool simple_door(archive::Bytes image, const Exit& exit) {
     const bool ordinary = exit.type == 7 && exit.first == 2;
     const bool keyed = exit.type == 2 && exit.first && exit.second == 2;
-    return exit.target.room && (ordinary || keyed) && !exit.trailing_parameters && !has_spell(image);
+    const bool gate = exit.type == gate_type && (exit.first == 0 || exit.first == 2);
+    return exit.target.room && (ordinary || keyed || gate) && !exit.trailing_parameters && !has_spell(image);
 }
 
 int percent_roll() {
@@ -94,6 +97,17 @@ std::string passage_label(std::string_view direction) {
     return label;
 }
 
+std::string door_label(const Exit& exit, std::string_view direction, bool open) {
+    std::string label = open ? "open " : "closed ";
+    const bool gate = exit.type == gate_type;
+    if (gate && (direction == "up" || direction == "down")) {
+        return label + (direction == "up" ? "trap door above" : "trap door below");
+    }
+    label += gate ? "gate " : "door ";
+    label += direction;
+    return label;
+}
+
 bool simple_passage(const Exit& exit) {
     return exit.target.room && exit.type == 6 && exit.first == 2 && !exit.second && !exit.trailing_parameters;
 }
@@ -111,15 +125,16 @@ bool searchable(const Pack& pack, archive::Bytes image, std::size_t slot, const 
 // Validate both sides before showing a door. The signed modifiers may differ.
 std::optional<DoorKey> paired_door(const Pack& pack, archive::Bytes image, std::size_t slot, const Exit& exit) {
     const auto here = room_id(image);
-    if (!simple_lock(image, exit) || exit.target == here) {
+    if (!simple_door(image, exit) || exit.target == here) {
         return std::nullopt;
     }
     const auto other = room_at(pack, exit.target);
     const auto back = room_exit(other.image, opposite[slot]);
-    if (back.target != here || back.type != exit.type || !simple_lock(other.image, back)) {
+    // Parameter one is the key ID for type 2 and the initial state for doors and gates.
+    if (back.target != here || back.type != exit.type || back.first != exit.first || !simple_door(other.image, back)) {
         return std::nullopt;
     }
-    if (exit.type == 2 && (back.first != exit.first || !Inventory::simple_key(pack, exit.first))) {
+    if (exit.type == 2 && !Inventory::simple_key(pack, exit.first)) {
         return std::nullopt;
     }
     return here < exit.target ? DoorKey{here, slot} : DoorKey{exit.target, opposite[slot]};
@@ -155,9 +170,13 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
         bool candidate = !practice;
         for (std::size_t slot = 0; !candidate && slot < std::size(directions); ++slot) {
             const auto exit = room_exit(room.image, slot);
-            candidate = practice == Practice::search ? searchable(pack, room.image, slot, exit)
-                                                    : exit.type == 7 && exit.second > 0 &&
-                                                      paired_door(pack, room.image, slot, exit);
+            if (practice == Practice::search) {
+                candidate = searchable(pack, room.image, slot, exit);
+            } else {
+                const auto type = practice == Practice::gate ? gate_type : 7;
+                candidate = exit.type == type && exit.first == 2 && exit.second > 0 &&
+                            paired_door(pack, room.image, slot, exit);
+            }
         }
         if ((candidate || !fallback) && round_trip(pack, room.image, id)) {
             if (candidate) {
@@ -168,6 +187,9 @@ RoomId starting_room(const Pack& pack, std::optional<Practice> practice = std::n
     }
     if (practice == Practice::search) {
         throw std::runtime_error("no suitable search practice room in pack");
+    }
+    if (practice == Practice::gate) {
+        throw std::runtime_error("no suitable gate practice room in pack");
     }
     return fallback.value_or(pack.room_id(0));
 }
@@ -184,8 +206,7 @@ Reply Explorer::describe(archive::Bytes room, View view) {
             reply.exits.push_back(passage_label(directions[i].name));
         } else if (character_) {
             if (const auto key = paired_door(pack_, room, i, exit)) {
-                const auto label = state(*key) == Door::open ? "open door " : "closed door ";
-                reply.exits.emplace_back(label + std::string(directions[i].name));
+                reply.exits.push_back(door_label(exit, directions[i].name, state(*key, exit) == Door::open));
             }
         }
     }
@@ -325,30 +346,42 @@ Explorer::Explorer(const Pack& pack, CharacterChoice choice, Practice practice)
     character_.emplace(pack, choice);
 }
 
-Explorer::Door Explorer::state(DoorKey key) const {
-    const auto it = doors_.find(key);
-    return it == doors_.end() ? Door::locked : it->second;
+Explorer::Door Explorer::state(DoorKey key, const Exit& exit) const {
+    if (const auto it = doors_.find(key); it != doors_.end()) {
+        return it->second;
+    }
+    return exit.type == gate_type && exit.first == 0 ? Door::open : Door::locked;
 }
 
-Reply Explorer::operate(DoorKey key, std::string_view verb, std::int16_t modifier) {
-    const auto door = state(key);
+Reply Explorer::operate(DoorKey key, std::string_view verb, const Exit& exit) {
+    const auto door = state(key, exit);
+    const bool gate = exit.type == gate_type;
     if (verb == "open") {
         if (door == Door::locked) {
-            return {Event::locked};
+            return {gate ? Event::gate_locked : Event::locked};
         }
-        if (door == Door::closed) {
-            doors_[key] = Door::open;
-            return {Event::opened};
+        if (door == Door::open) {
+            return {gate ? Event::gate_already_open : Event::unavailable};
         }
-    } else if (verb == "close" && door == Door::open) {
+        doors_[key] = Door::open;
+        return {gate ? Event::gate_opened : Event::opened};
+    }
+    if (verb == "close") {
+        if (door != Door::open) {
+            return {gate ? Event::gate_not_open : Event::unavailable};
+        }
         doors_[key] = Door::closed;
-        return {Event::closed};
-    } else if (character_ && verb == "picklock" && door == Door::locked) {
-        if (!character_->can_pick(modifier, percent_roll())) {
-            return {Event::pick_failed};
+        return {gate ? Event::gate_closed : Event::closed};
+    }
+    if (character_ && verb == "picklock" && exit.type != 2) {
+        if (door != Door::locked) {
+            return {gate ? Event::gate_pick_failed : Event::unavailable};
+        }
+        if (!character_->can_pick(exit.second, percent_roll())) {
+            return {gate ? Event::gate_pick_failed : Event::pick_failed};
         }
         doors_[key] = Door::closed;
-        return {Event::unlocked};
+        return {gate ? Event::gate_unlocked : Event::unlocked};
     }
     return {Event::unavailable};
 }
@@ -452,7 +485,7 @@ Reply Explorer::command(std::string_view input) {
         }
         const auto key = character_ ? paired_door(pack_, room_.image, i, exit) : std::nullopt;
         if (using_key) {
-            if (!key || exit.type != 2 || state(*key) != Door::locked) {
+            if (!key || exit.type != 2 || state(*key, exit) != Door::locked) {
                 return {Event::unavailable};
             }
             auto& door = doors_.try_emplace(*key, Door::locked).first->second;
@@ -463,13 +496,17 @@ Reply Explorer::command(std::string_view input) {
             return {Event::unlocked};
         }
         if (operating) {
-            if (!key || (verb == "picklock" && exit.type != 7)) {
-                return {Event::unavailable};
-            }
-            return operate(*key, verb, exit.second);
+            return key ? operate(*key, verb, exit) : Reply{Event::unavailable};
         }
-        if (key && state(*key) != Door::open) {
-            return {Event::closed_door};
+        // A gate obstructs movement, not sight. An ordinary or keyed door blocks both.
+        if (key) {
+            const auto door = state(*key, exit);
+            if (door != Door::open && exit.type != gate_type) {
+                return {Event::closed_door};
+            }
+            if (door != Door::open && !looking) {
+                return {door == Door::locked ? Event::blocked_locked_gate : Event::blocked_closed_gate};
+            }
         }
         // Searching reveals a way through, not a view of the destination.
         const bool passage = !looking && discoveries_.contains({location_, i});

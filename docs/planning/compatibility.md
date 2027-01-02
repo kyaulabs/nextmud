@@ -267,6 +267,23 @@ doors permit movement and directional inspection. Closing does not relock.
 The session stores changes by the lower room ID and its direction slot, never
 in the pack. Timed resets, relocking and bashing remain unsupported.
 
+**Gate evidence.** The NT movement routine blocks a type 11 exit when
+parameter 1 is 1 (closed) or 2 (locked). Directional look follows the ordinary
+sight path even when the gate is closed. Picking uses the signed second
+parameter on the current side. Picking, opening and closing write states 1,
+0 and 1 respectively and check the opposite exit for a matching return.
+The exit list calls vertical gates trap doors. The two closed states use the
+same exit label but different capitalization in the movement denial.
+
+**Gate policy.** Only character sessions recognize reciprocal type 11 pairs
+between distinct rooms with matching initial state 0 or 2. Apply the same
+opposite-slot, trailing-parameter and room spell checks as for ordinary doors.
+Use the door picking rule and shared session state. Do not infer key use,
+timers or mixed door/gate pairs. Of 164 stock directions, 98 start locked
+and 12 open under this policy. The other 54 stay hidden. `--practice-gate`
+requires a locked gate with a positive picking modifier and an independent
+ordinary round trip. It never falls back to a different start.
+
 **Inventory evidence.** NT room initialization checks 17 floor slots and 15
 hidden slots before adding a missing placement. The 17 signed 16-bit fields
 at `0x4B4` hold floor charges; those at `0x574` count extra copies. Item
@@ -338,7 +355,8 @@ an independent plain round trip at the starting room.
 verbosity and prompt modes. NextMUD starts in `verbose` and applies `brief`
 only to arrivals. Enter requests a short refresh in either mode. Explicit
 `look` requests the full view. Directional inspection does not move the player.
-It permits ordinary movement routes and open doors, not discovered passages.
+It permits ordinary movement routes, open doors and supported gates in any
+state, but not discovered passages.
 These are console defaults, not a full implementation of character preferences
 or prompt modes.
 
