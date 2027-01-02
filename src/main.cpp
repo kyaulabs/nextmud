@@ -64,6 +64,8 @@ int main(int argc, char** argv) {
         practice = nextmud::Practice::race_exit;
     } else if (option == "--practice-level") {
         practice = nextmud::Practice::level_exit;
+    } else if (option == "--practice-arena") {
+        practice = nextmud::Practice::arena;
     }
     const bool character = practice && command == "--pack" &&
                            std::string_view(argv[3]) == "--console" && std::string_view(argv[4]) == "--character";
@@ -78,7 +80,7 @@ int main(int argc, char** argv) {
                      "       nextmud --pack <world.pack> --verify\n"
                      "       nextmud --pack <world.pack> --console [--character <race> <class> "
                      "[--practice-search|--practice-gate|--practice-house|"
-                     "--practice-class|--practice-race|--practice-level]]\n";
+                     "--practice-class|--practice-race|--practice-level|--practice-arena]]\n";
         return 2;
     }
     try {

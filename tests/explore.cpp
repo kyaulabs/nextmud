@@ -1607,7 +1607,10 @@ void unsupported_requirements() {
         case 1: test_data::put32(ridge, 0x338 + 4, 0); break;
         case 2: test_data::put32(pond, 0x3d8, 1); break;
         case 3: test_data::put32(ridge, 0x3b0 + 4, 1); break;
-        case 4: test_data::put16(pond, 0x43c, 2); break;
+        case 4:
+            test_data::put16(pond, 0x43c, 2);
+            test_data::put16(pond, 0x464, 1); // Allow the start, not the special exit combination.
+            break;
         case 5: test_data::put16(ridge, 0x5fa, 1); break;
         case 6: test_data::put16(ridge, 0x43c, 1); break;
         case 7:
@@ -1660,6 +1663,122 @@ void restriction_practice() {
         level.location() != RoomId{1, 2} || level.command("n").name != "Loft" || level.command("s").name != "Ridge") {
         throw std::runtime_error("restriction practice selects the requested exit type without granting access");
     }
+}
+
+void room_level_limit() {
+    auto world = school();
+    auto& ridge = world.definitions.at({Kind::room, 1, 2}).image;
+    test_data::put16(ridge, 0x43c, 2);
+    test_data::put16(ridge, 0x464, 1);
+    test_data::put16(world.definitions.at({Kind::room, 2, 1}).image, 0x43c, 2); // Zero is a real cap.
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    if (scout.command("n").name != "Ridge" || scout.command("s").name != "Pond" ||
+        render(scout.command("ne"), false) != "You have progressed too far for this room.\n"
+                                              "You are not permitted in that room!\n" ||
+        scout.location() != start || Explorer(pack).command("ne").name != "Grove") {
+        throw std::runtime_error("apply the destination level cap inclusively to characters across maps");
+    }
+}
+
+void room_level_start() {
+    auto world = school();
+    test_data::put16(world.definitions.at({Kind::room, 1, 1}).image, 0x43c, 2);
+    const Pack pack(encode_pack(world));
+    if (Explorer(pack).location() != start || Explorer(pack, trainee).location() != RoomId{1, 2}) {
+        throw std::runtime_error("character fallback must not start above a room level cap");
+    }
+    test_data::put16(world.definitions.at({Kind::room, 1, 2}).image, 0x43c, 2);
+    test_data::put16(world.definitions.at({Kind::room, 2, 1}).image, 0x43c, 2);
+    const Pack closed(encode_pack(world));
+    try {
+        (void)Explorer(closed, trainee);
+    } catch (const std::runtime_error& error) {
+        if (std::string_view(error.what()) == "no suitable character starting room in pack") {
+            return;
+        }
+        throw;
+    }
+    throw std::runtime_error("refuse a character start when every room is above the level limit");
+}
+
+void room_level_look() {
+    auto world = gatehouse();
+    test_data::put16(world.definitions.at({Kind::room, 1, 3}).image, 0x43c, 2);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee);
+    const auto view = scout.command("l w");
+    const std::string expected = "You have progressed too far for this room.\nVault\nExits: closed gate east\n";
+    if (view.event != Event::room || render(view, false) != expected ||
+        scout.command("w").event != Event::blocked_locked_gate || scout.command("pi w").event != Event::gate_unlocked ||
+        scout.command("op w").event != Event::gate_opened || scout.command("w").event != Event::over_room_limit ||
+        scout.location() != start || scout.command("cl w").event != Event::gate_closed) {
+        throw std::runtime_error("warn before the view but check the gate before denying room entry");
+    }
+}
+
+void arena_entry() {
+    auto world = gatehouse(0);
+    test_data::put16(world.definitions.at({Kind::race, 7}).image, 38, 50); // 25 HP.
+    test_data::put16(world.definitions.at({Kind::room, 1, 2}).image, 0x43c, 5);
+    auto& vault = world.definitions.at({Kind::room, 1, 3}).image;
+    test_data::put16(vault, 0x43c, 5);
+    test_data::put32(vault, 0x338, 2);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee, nextmud::Practice::doors, [](int) { return 0; });
+    for (int i = 0; i < 13; ++i) {
+        (void)scout.command("bas w");
+    }
+    if (scout.command("he").health.current != 12 || scout.command("w").name != "Vault" ||
+        scout.command("bas e").damage != 1 || scout.command("n").name != "Ridge" || scout.command("s").name != "Pond") {
+        throw std::runtime_error("test half HP rounded down on entry, not within or leaving an arena");
+    }
+    const std::string denied = "You are not healthy enough to enter that room.\nYou are not permitted in that room!\n";
+    if (render(scout.command("l n"), false) != "Ridge\nExits: south\n" || render(scout.command("n"), false) != denied ||
+        render(scout.command("w"), false) != denied || scout.location() != start ||
+        scout.command("he").health.current != 11 || Explorer(pack, trainee).command("n").name != "Ridge") {
+        throw std::runtime_error("low HP blocks arena entry through plain exits and open gates, not inspection");
+    }
+}
+
+void arena_practice() {
+    auto world = school();
+    // Reject the earlier map change from Pond even though it has a return route.
+    test_data::put16(world.definitions.at({Kind::room, 2, 1}).image, 0x43c, 5);
+    auto& ridge = world.definitions.at({Kind::room, 1, 2}).image;
+    auto& ring = add_room(world, {1, 3}, "Ring");
+    test_data::put16(ring, 0x43c, 5);
+    test_data::put32(ridge, 0x338 + 9 * 4, 3);
+    test_data::put32(ring, 0x338 + 8 * 4, 2);
+    const Pack pack(encode_pack(world));
+    Explorer scout(pack, trainee, nextmud::Practice::arena);
+    if (Explorer(pack, trainee).location() != start || scout.location() != RoomId{1, 2} ||
+        scout.command("l d").name != "Ring" || scout.command("d").name != "Ring" || scout.command("u").name != "Ridge") {
+        throw std::runtime_error("arena practice starts outside a plain, same-map entrance with an opposite return");
+    }
+    const auto reject = [&] {
+        const Pack unsafe(encode_pack(world));
+        try {
+            (void)Explorer(unsafe, trainee, nextmud::Practice::arena);
+        } catch (const std::runtime_error& error) {
+            if (std::string_view(error.what()) == "no suitable arena practice room in pack") {
+                return;
+            }
+            throw;
+        }
+        throw std::runtime_error("arena practice must reject spells, special starts and missing opposite returns");
+    };
+    for (auto* endpoint : {&ridge, &ring}) {
+        test_data::put16(*endpoint, 0x5fa, 1);
+        reject();
+        test_data::put16(*endpoint, 0x5fa, 0);
+    }
+    test_data::put16(ridge, 0x43c, 1);
+    reject();
+    test_data::put16(ridge, 0x43c, 0);
+    test_data::put32(ring, 0x338 + 8 * 4, 0);
+    test_data::put32(ring, 0x338, 2);
+    reject();
 }
 
 void restricted_paths() {
@@ -2026,6 +2145,11 @@ int main() {
         unsupported_requirements();
         restricted_view();
         restriction_practice();
+        room_level_limit();
+        room_level_look();
+        arena_entry();
+        arena_practice();
+        room_level_start();
         restricted_paths();
         help();
         help_menu();
